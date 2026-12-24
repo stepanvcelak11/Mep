@@ -3,14 +3,15 @@ import type { Feature, FeatureCollection } from 'geojson';
 import { type GeoJSONSource, type LayerSpecification, Map as GlMap, Marker, setWorkerUrl } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { type BBox, bboxAround, boundsOf, destination } from '../core/geo';
-import type { Mode } from '../core/routing/graph';
-import { dim, follow, gps, items, job, layers, mode, nav, packs, panel, picked, plan, planIndex, plans, points, rec, stops, theme, view } from '../app/state';
+import { readable } from '../core/color';
+import { compass } from '../app/gps';
+import { accent, dim, follow, gps, items, job, layers, mode, nav, packs, panel, picked, plan, planIndex, plans, points, puckColor, rec, settings, stops, theme, view } from '../app/state';
 import { setStop } from '../app/planner';
 import { addIcons, GLYPH } from './icons';
+import { puckSvg } from './puck';
 import { registerProtocols } from './protocol';
 import { buildStyle, LEVELS } from './style';
 
-export const MODE_COLOR: Record<Mode, string> = { car: '#1f5fbf', foot: '#c9302c', run: '#b85a00', bike: '#1e7a4a' };
 let map: GlMap;
 /** Místo na výškovém profilu pod prstem. */
 export const scrub = signal<[number, number] | null>(null);
@@ -33,7 +34,7 @@ const line = (coordinates: number[][], properties = {}): Feature => ({ type: 'Fe
 const data: Record<string, FeatureCollection> = { route: fc([]), items: fc([]), rec: fc([]), acc: fc([]), area: fc([]) };
 function push(id: string, d: FeatureCollection) { data[id] = d; (map?.getSource(id) as GeoJSONSource | undefined)?.setData(d); }
 
-function overlays(color: string, dark: boolean, wide: number): LayerSpecification[] {
+function overlays(color: string, me: string, dark: boolean, wide: number): LayerSpecification[] {
   const round = { 'line-cap': 'round', 'line-join': 'round' } as const, edge = dark ? '#0b0e10' : '#ffffff';
   const w = (k: number) => ['interpolate', ['linear'], ['zoom'], 8, 3.5 * k * wide, 14, 6 * k * wide, 18, 10 * k * wide] as never;
   const kind = (k: string) => ['==', ['get', 'k'], k] as never;
@@ -50,7 +51,7 @@ function overlays(color: string, dark: boolean, wide: number): LayerSpecificatio
     { id: 'rec', type: 'line', source: 'rec', layout: round, paint: { 'line-color': dark ? '#d58be0' : '#8b2f9b', 'line-width': 4 } },
     { id: 'items-point', type: 'circle', source: 'items', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 6, 'circle-color': ['get', 'color'], 'circle-stroke-width': 2, 'circle-stroke-color': '#fff' } },
     { id: 'items-label', type: 'symbol', source: 'items', filter: ['all', ['==', ['geometry-type'], 'Point'], ['has', 'name']], layout: { 'text-field': ['get', 'name'], 'text-font': ['Medium'], 'text-size': 12, 'text-offset': [0, 0.8], 'text-anchor': 'top' }, paint: { 'text-color': dark ? '#eee' : '#111', 'text-halo-color': edge, 'text-halo-width': 1.5 } },
-    { id: 'acc', type: 'fill', source: 'acc', paint: { 'fill-color': '#1a73d9', 'fill-opacity': 0.12 } },
+    { id: 'acc', type: 'fill', source: 'acc', paint: { 'fill-color': me, 'fill-opacity': 0.12 } },
   ];
 }
 
@@ -61,7 +62,7 @@ export function createMap(el: HTMLElement, onTap: (lon: number, lat: number, nam
   const compose = () => {
     const s = buildStyle({ theme: theme.value, mode: mode.value, layers: layers.value, levels: levels.value, version: version.value });
     for (const [id, d] of Object.entries(data)) s.sources[id] = { type: 'geojson', data: d };
-    s.layers.push(...overlays(MODE_COLOR[mode.value], theme.value === 'night', theme.value === 'sun' ? 1.3 : 1));
+    s.layers.push(...overlays(readable(accent.value, theme.value === 'night' ? '#14191b' : '#f3f4ee', 2.2), puckColor.value, theme.value === 'night', theme.value === 'sun' ? 1.3 : 1));
     return s;
   };
   map = new GlMap({
@@ -160,24 +161,50 @@ function pointAt(c: [number, number, number][], dist: number[], at: number): num
 function el(cls: string, html = '') { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; return d; }
 
 function bindMarkers() {
-  const puckEl = el('puck', '<i></i><b></b>');
-  const puck = new Marker({ element: puckEl, rotationAlignment: 'map', pitchAlignment: 'map' });
-  let shown = false;
+  const puckEl = el('puck'), puck = new Marker({ element: puckEl, rotationAlignment: 'map', pitchAlignment: 'map' });
+  let shown = false, faded = 0, turn = 0;
+  const hasDir = computed(() => gps.value?.heading != null || compass.value !== null || panel.value === 'look');
+  // Tvar se mění jen s nastavením, poloha a směr každou vteřinu.
+  effect(() => {
+    const p = settings.value.puck;
+    puckEl.innerHTML = (p.pulse ? '<i></i>' : '') + puckSvg(p, puckColor.value, hasDir.value);
+    puckEl.style.setProperty('--s', String(p.size)); puckEl.style.setProperty('--c', puckColor.value);
+  });
+  const upright = () => puckEl.style.setProperty('--up', `${map.getBearing() - turn}deg`);
+  map.on('rotate', upright);
+  /** Při navigaci patří značka na trasu, pokud je GPS jen pár metrů vedle. */
+  const place = (): { lon: number; lat: number; heading: number | null } | null => {
+    const f = gps.value, n = nav.value;
+    if (!f) return null;
+    if (settings.value.precise && n && !n.offRoute && !n.arrived && n.along > 0 && n.off < Math.max(12, Math.min(25, f.acc))) {
+      const { coords, dist } = n.plan.route, [lon, lat] = pointAt(coords, dist, n.along);
+      return { lon, lat, heading: f.heading };
+    }
+    return f;
+  };
+  effect(() => {
+    const f = place();
+    if (!f) return;
+    // Kompas točí značkou plynule i mezi fixy, za jízdy platí směr pohybu.
+    const live = mode.value !== 'car' && (gps.value!.speed ?? 0) < 2.2 ? compass.value : null;
+    turn = live ?? f.heading ?? 0;
+    puck.setLngLat([f.lon, f.lat]).setRotation(turn); upright();
+    if (!shown) { puck.addTo(map); shown = true; }
+  });
   effect(() => {
     const f = gps.value;
     if (!f) return;
-    puck.setLngLat([f.lon, f.lat]).setRotation(f.heading ?? 0);
-    puckEl.classList.toggle('dir', f.heading !== null);
-    if (!shown) { puck.addTo(map); shown = true; }
+    // Bez nového fixu poloha stárne; zešedne, ať se nevydává za živou.
+    clearTimeout(faded); puckEl.classList.remove('old'); faded = window.setTimeout(() => puckEl.classList.add('old'), 20000);
     push('acc', fc(f.acc > 15 ? [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [Array.from({ length: 41 }, (_, i) => destination(f.lon, f.lat, i * 9, f.acc))] } }] : []));
   });
   effect(() => {
-    const f = gps.value, how = follow.value;
-    if (!f || how === 'free' || dim.value) return;
+    const f = place(), g = gps.value, how = follow.value;
+    if (!f || !g || how === 'free' || dim.value) return;
     const n = nav.peek(), up = how === 'heading';
     map.easeTo({
       center: [f.lon, f.lat], bearing: up && f.heading !== null ? f.heading : up ? map.getBearing() : 0, duration: 900, easing: (t) => t,
-      zoom: n ? (n.plan.route.mode === 'car' ? ((f.speed ?? 0) > 22 ? 14.5 : 16) : 16.8) : Math.max(map.getZoom(), 14.5), pitch: n && n.plan.route.mode === 'car' ? 45 : 0,
+      zoom: n ? (n.plan.route.mode === 'car' ? ((g.speed ?? 0) > 22 ? 14.5 : 16) : 16.8) : Math.max(map.getZoom(), 14.5), pitch: n && n.plan.route.mode === 'car' ? 45 : 0,
       padding: up ? { top: innerHeight * 0.35, bottom: 0, left: 0, right: 0 } : { top: 0, bottom: 0, left: 0, right: 0 },
     });
   });

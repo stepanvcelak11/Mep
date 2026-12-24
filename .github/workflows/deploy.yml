@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: deploy-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false # stahování Evropy trvá dlouho, další push ho nesmí zahodit
 
 jobs:
   app:
@@ -37,7 +37,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: out
-          key: cz-${{ env.WEEK }}-${{ hashFiles('packs/**', 'src/core/**', 'tools/**') }}
+          key: cz-${{ env.WEEK }}-${{ hashFiles('packs/**', 'src/core/builder/**', 'src/core/routing/**', 'src/core/geo.ts', 'src/core/bytes.ts', 'src/core/container.ts', 'src/core/osm.ts', 'src/core/tags.ts', 'src/core/dem.ts', 'src/core/search.ts', 'tools/**') }}
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }

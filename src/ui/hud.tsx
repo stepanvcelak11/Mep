@@ -7,6 +7,7 @@ import { offText, startNav, stopNav } from '../app/navigation';
 import { pauseRec, stopRec } from '../app/recorder';
 import * as S from '../app/state';
 import { Btn, Icon, TurnIcon } from './bits';
+import { WxChip } from './wx';
 
 export function NavHud() {
   const n = S.nav.value;
@@ -36,6 +37,7 @@ export function NavHud() {
   return (
     <>
       <div class={`cue ${n.offRoute ? 'alert' : ''}`} role="status">{top}</div>
+      {!ride && <WxChip />}
       {ride?.type === 'ride' && <div class="chip">{vehicleName(ride.leg.vehicle)} {ride.leg.line} → {ride.leg.head}</div>}
       <div class="dash">
         <div class="nums">

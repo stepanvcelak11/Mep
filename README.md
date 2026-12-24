@@ -2,7 +2,7 @@
 
 Offline mapa a navigace pro chůzi, běh, kolo a auto. Běží v prohlížeči jako PWA. Mapy, výpočet tras, výšky, hledání i jízdní řády jsou uložené v telefonu, takže po stažení oblasti už internet není potřeba.
 
-Bez reklam, účtů a placených funkcí. Poloha ani trasy telefon neopouští.
+Bez reklam, účtů a placených funkcí. Trasy a záznamy telefon neopouští. Jediná výjimka je hlídač počasí: s internetem posílá službě Open-Meteo středy asi 5km čtverců podél trasy. Vypneš ho v Nastavení.
 
 ## Zprovoznění
 
@@ -40,10 +40,31 @@ Zapni letadlový režim, aplikaci úplně zavři a znovu otevři z plochy. Vyhle
 
 Najdi GTFS dopravce (hledej „město GTFS“ nebo [Mobility Database](https://mobilitydatabase.org)), stáhni `.zip` do telefonu a nahraj ho přes **Vybrat soubor**. V Trase pro chůzi se pak zpřístupní **Zahrnout MHD**. Řády celých států nahrávej raději přes počítač (viz níže), telefonu by nemusela stačit paměť.
 
+## Přesnější poloha
+
+Zapnuto od začátku, vypíná se v **Nastavení → Poloha**. Výpočty jsou převzaté z QTRIGu a doplněné o filtr pro pohyb (`src/core/precise.ts`):
+
+- **Skok GPS** u budovy se pozná podle počtu kroků. Místo něj poloha pokračuje podle kroků a kompasu.
+- **Stání** se průměruje: medián, vyřazení hrubých chyb (MAD), váha podle přesnosti a doby stání.
+- **Pohyb** vyhlazuje Kalmanův filtr, který používá i rychlost z GPS.
+- **Kompas** má opravu na magnetickou deklinaci pro celou Evropu (WMM2025).
+- **Tady stojím:** podrž prst na mapě tam, kde opravdu jsi. Oprava platí 10 minut nebo 100 metrů.
+
+iPhone se při prvním klepnutí na polohu zeptá na pohyb a orientaci. Bez povolení funguje všechno kromě kroků a kompasu.
+
+## Hlídač počasí
+
+S internetem stáhne předpověď a porovná ji s tím, kde na trase v kterou chvíli budeš. Řekne, za jak dlouho začne pršet, kde tě to zastihne a kdy vyrazit, aby to vyšlo v suchu. Během navigace a záznamu předpověď obnovuje a ozve se, když přibude déšť. Offline použije předpověď uloženou nejvýš před 12 hodinami.
+
+## Vzhled
+
+**Menu → Vzhled:** barva aplikace, tvar panelů, denní a noční režim, větší písmo. Ukazatel polohy může být šipka, kapka, autíčko, emoji nebo vlastní fotka, s vlastní barvou a velikostí.
+
 ## Omezení
 
 - **Displej musí svítit.** Webová aplikace nedostává polohu na pozadí. Při navigaci a záznamu proto Mep nenechá displej zhasnout. Baterii šetří černá obrazovka (měsíček v navigaci).
 - **Trasa pro chůzi, běh a kolo musí ležet v jedné stažené oblasti.** Přes hranice oblastí navazuje jen auto.
+- **Předpověď deště** je model, ne radar. Přeháňky trefí spíš na půlhodiny než na minuty.
 - **Dopravní situaci aplikace nezná**, protože je offline. MHD jede podle řádu bez zpoždění.
 - **Jízda MHD se kreslí rovně** mezi zastávkami.
 - Na iPhonu může systém data smazat, když dojde místo. Důležité trasy si zálohuj.
@@ -95,4 +116,4 @@ Další oblast nebo město do nabídky přidáš řádkem v `packs/regions.json`
 
 ## Zdroje dat
 
-Mapa © přispěvatelé [OpenStreetMap](https://www.openstreetmap.org/copyright), licence ODbL. Výšky: [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). Přehled Evropy: Natural Earth. Písmo: Noto Sans (OFL).
+Mapa © přispěvatelé [OpenStreetMap](https://www.openstreetmap.org/copyright), licence ODbL. Výšky: [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). Přehled Evropy: Natural Earth. Počasí: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Magnetické pole: WMM2025 (NOAA). Písmo: Noto Sans (OFL).

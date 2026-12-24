@@ -1,4 +1,5 @@
 import { computed, effect, signal } from '@preact/signals';
+import { isHex } from '../core/color';
 import type { BBox, LonLat } from '../core/geo';
 import type { Plan } from '../core/plan';
 import type { Mode } from '../core/routing/graph';
@@ -10,22 +11,33 @@ import { type LayerOverrides, layersFor } from '../map/layers';
 import type { ThemeName } from '../map/theme';
 import type { PackInfo } from '../worker/engine';
 
+export const MODE_COLOR: Record<Mode, string> = { car: '#1f5fbf', foot: '#c9302c', run: '#b85a00', bike: '#1e7a4a' };
+export interface Look { accent: string; corners: 'round' | 'soft' | 'sharp'; tint: boolean; big: boolean }
+export interface Puck { shape: 'dot' | 'arrow' | 'drop' | 'ring' | 'car' | 'diamond' | 'star' | 'heart' | 'emoji' | 'photo'; color: string; edge: string; size: number; pulse: boolean; emoji: string; photo: string }
 export interface Settings {
   mode: Mode; theme: 'auto' | ThemeName; overrides: LayerOverrides; options: RouteOptions;
   voice: boolean; autoDim: boolean; withTransit: boolean; loopKm: number;
+  look: Look; puck: Puck; precise: boolean; weather: boolean;
 }
-const DEFAULTS: Settings = { mode: 'foot', theme: 'auto', overrides: {}, options: DEFAULT_OPTIONS, voice: true, autoDim: false, withTransit: true, loopKm: 5 };
+export const DEFAULTS: Settings = { mode: 'foot', theme: 'auto', overrides: {}, options: DEFAULT_OPTIONS, voice: true, autoDim: false, withTransit: true, loopKm: 5,
+  look: { accent: 'mode', corners: 'round', tint: false, big: false }, puck: { shape: 'dot', color: '#1a73d9', edge: '#ffffff', size: 1, pulse: false, emoji: '🙂', photo: '' }, precise: true, weather: true };
 function load(): Settings {
-  try { const s = JSON.parse(localStorage.getItem('mep') ?? '{}') as Partial<Settings>; return { ...DEFAULTS, ...s, options: { ...DEFAULT_OPTIONS, ...s.options } }; } catch { return DEFAULTS; }
+  try { const s = JSON.parse(localStorage.getItem('mep') ?? '{}') as Partial<Settings>; return { ...DEFAULTS, ...s, options: { ...DEFAULT_OPTIONS, ...s.options }, look: { ...DEFAULTS.look, ...s.look }, puck: { ...DEFAULTS.puck, ...s.puck } }; } catch { return DEFAULTS; }
 }
 export const settings = signal<Settings>(load());
 effect(() => { localStorage.setItem('mep', JSON.stringify(settings.value)); });
 export const set = (p: Partial<Settings>) => { settings.value = { ...settings.value, ...p }; };
 export const setOption = (p: Partial<RouteOptions>) => set({ options: { ...settings.value.options, ...p } });
+export const setLook = (p: Partial<Look>) => set({ look: { ...settings.value.look, ...p } });
+export const setPuck = (p: Partial<Puck>) => set({ puck: { ...settings.value.puck, ...p } });
 export const mode = computed(() => settings.value.mode);
 export const layers = computed(() => layersFor(mode.value, settings.value.overrides));
 
-export interface Fix { lon: number; lat: number; acc: number; speed: number | null; heading: number | null; ele: number | null; time: number }
+/** Hlavní barva: podle způsobu pohybu, nebo ta, kterou si uživatel vybral. */
+export const accent = computed(() => (isHex(settings.value.look.accent) ? settings.value.look.accent : MODE_COLOR[mode.value]));
+export const puckColor = computed(() => (isHex(settings.value.puck.color) ? settings.value.puck.color : accent.value));
+
+export interface Fix { lon: number; lat: number; acc: number; speed: number | null; heading: number | null; ele: number | null; time: number; how?: 'move' | 'average' | 'steps'; n?: number }
 export const gps = signal<Fix | null>(null);
 export const gpsError = signal<string | null>(null);
 
@@ -39,7 +51,7 @@ export const theme = computed<ThemeName>(() => {
   return !s || (clock.value > s.rise && clock.value < s.set) ? 'day' : 'night';
 });
 
-export type Panel = 'none' | 'search' | 'point' | 'plan' | 'loop' | 'menu' | 'library' | 'maps' | 'settings' | 'layers';
+export type Panel = 'none' | 'search' | 'point' | 'plan' | 'loop' | 'menu' | 'library' | 'maps' | 'settings' | 'layers' | 'look';
 export const panel = signal<Panel>('none');
 export const toast = signal<string | null>(null);
 let toastTimer = 0;

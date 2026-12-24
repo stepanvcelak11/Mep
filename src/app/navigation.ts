@@ -3,7 +3,7 @@ import type { Plan } from '../core/plan';
 import { matchRoute, timeAt } from '../core/tracker';
 import { call } from './engine';
 import { near } from './format';
-import { onFix, startGps } from './gps';
+import { askSensors, onFix, startGps } from './gps';
 import { calendarDay, secondsOfDay } from './planner';
 import { dim, type Fix, follow, gps, nav, panel, say, settings } from './state';
 import { sayDistance, speak, unlockVoice } from './voice';
@@ -14,7 +14,7 @@ let goal: LonLat[] = [];
 let lastReroute = 0;
 
 export function startNav(p: Plan, name: string, via: LonLat[] = []) {
-  unlockVoice(); startGps();
+  unlockVoice(); startGps(); askSensors();
   announced = new Set(); strikes = 0; lastReroute = 0;
   const end = p.route.coords[p.route.coords.length - 1];
   goal = [...via, [end[0], end[1]]];

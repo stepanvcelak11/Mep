@@ -11,7 +11,8 @@ import { backup, exportItem, exportPlan, importFiles, itemToPlan, patchItem, rem
 import { startNav } from '../app/navigation';
 import { buildArea, downloadPack, removePack } from '../app/packs';
 import { clearPlan, findLoops, ME, planFrom, planTo, resolved, setStop } from '../app/planner';
-import { startGps } from '../app/gps';
+import { clearStand, corrected, standHere, startGps } from '../app/gps';
+import { WxNote } from './wx';
 import { startRec, stopRec } from '../app/recorder';
 import * as S from '../app/state';
 import { hasCzechVoice, speak } from '../app/voice';
@@ -90,6 +91,7 @@ export function PointSheet() {
         {saved ? <Btn icon="trash" onClick={() => void removePoint(saved.id)}>Odebrat z uložených</Btn>
           : <Btn icon="star" onClick={() => { const n = prompt('Název bodu', title); if (n?.trim()) void savePoint({ name: n.trim(), lon: p.lon, lat: p.lat }).then(() => S.say('Bod uložen')); }}>Uložit</Btn>}
         <Btn icon="share" onClick={() => void share()}>Sdílet</Btn>
+        {me && S.settings.value.precise && distance(me.lon, me.lat, p.lon, p.lat) < 60 && <Btn icon="locate" onClick={() => { if (standHere(p.lon, p.lat)) { S.panel.value = 'none'; S.say('Poloha opravena. Platí 10 minut nebo 100 metrů.'); } else S.say('Oprava nejde, GPS je teď příliš nepřesná.'); }}>Tady stojím</Btn>}
       </div>
     </Sheet>
   );
@@ -160,8 +162,10 @@ export function PlanSheet() {
       {S.planBusy.value && !p && <div class="busy" role="status">Hledám trasu…</div>}
       {S.planError.value && <div class="empty"><p>{S.planError.value}</p>{missing && <Btn icon="download" onClick={go('maps')}>Offline mapy</Btn>}</div>}
       {p && <>
+        <WxNote bad />
         <div class={`cards ${S.planBusy.value ? 'stale' : ''}`} role="radiogroup" aria-label="Návrhy tras">{S.plans.value.map((q, i) => <PlanCard key={i} p={q} i={i} />)}</div>
         {p.notice && <p class="note">{p.notice}</p>}
+        <WxNote bad={false} />
         {p.transit ? <TransitSteps p={p} /> : <Elevation route={p.route} />}
         {S.gps.value && !p.transit && <p class="meta">Příjezd kolem {hm(S.clock.value + p.route.duration * 1000)}</p>}
       </>}
@@ -194,7 +198,7 @@ export function LoopSheet() {
       <p class="meta">Okruhy, které končí, kde začínají, a co nejmíň opakují stejnou cestu. Start: {S.gps.value ? 'tvoje poloha' : 'střed mapy'}.</p>
       <Slider label="Délka" value={Math.min(L, max)} min={1} max={max} step={max > 40 ? 1 : 0.5} show={`${L.toLocaleString('cs')} km`} set={(v) => S.set({ loopKm: v })} />
       {S.planError.value && <div class="empty"><p>{S.planError.value}</p></div>}
-      {p && <><div class="cards" role="radiogroup" aria-label="Návrhy okruhů">{S.plans.value.map((q, i) => <PlanCard key={i} p={q} i={i} />)}</div><Elevation route={p.route} /><Btn icon="refresh" disabled={S.planBusy.value} onClick={() => run(seed + 1)}>Jiné návrhy</Btn></>}
+      {p && <><WxNote bad /><div class="cards" role="radiogroup" aria-label="Návrhy okruhů">{S.plans.value.map((q, i) => <PlanCard key={i} p={q} i={i} />)}</div><WxNote bad={false} /><Elevation route={p.route} /><Btn icon="refresh" disabled={S.planBusy.value} onClick={() => run(seed + 1)}>Jiné návrhy</Btn></>}
       <div><button type="button" class="link" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Skrýt předvolby' : 'Předvolby trasy'}</button></div>
       {more && <Prefs />}
     </Sheet>
@@ -215,7 +219,8 @@ export function MenuSheet() {
         {item('star', 'Moje trasy a body', `Tras: ${S.items.value.length}, bodů: ${S.points.value.length}`, go('library'))}
         {item('download', 'Offline mapy a jízdní řády', S.packs.value.length ? `Staženo: ${mb(S.packs.value.reduce((s, p) => s + p.size, 0))}` : 'Zatím nic staženého', go('maps'))}
         {item('upload', 'Nahrát soubor', 'GPX, GeoJSON, mapa .mep, GTFS .zip', () => { S.panel.value = 'none'; pickFiles(); })}
-        {item('gear', 'Nastavení', 'Vzhled, tempo, hlas', go('settings'))}
+        {item('eye', 'Vzhled', 'Barvy, tvary a ukazatel polohy', go('look'))}
+        {item('gear', 'Nastavení', 'Tempo, hlas, poloha, počasí', go('settings'))}
       </ul>
     </Sheet>
   );
@@ -308,9 +313,21 @@ export function LayersSheet() {
     <Sheet title={`Mapa: ${MODE[m].name}`}>
       <Seg label="Vzhled" value={s.theme} options={[['auto', 'Auto'], ['day', 'Den'], ['night', 'Noc'], ['sun', 'Slunce']]} set={(t) => S.set({ theme: t })} />
       <p class="meta">{{ auto: 'Přepíná se podle východu a západu slunce.', day: 'Běžné denní světlo.', night: 'Tlumené barvy, neoslní a šetří baterii.', sun: 'Nejvyšší kontrast na přímém slunci.' }[s.theme]}</p>
+      <button type="button" class="link" onClick={go('look')}>Barvy a ukazatel polohy</button>
       {(Object.keys(LAYER_DEFS) as LayerKey[]).map((k) => <Switch key={k} label={LAYER_DEFS[k].label} on={st[k]} set={(v) => set(k, v)} />)}
       {s.overrides[m] && Object.keys(s.overrides[m]!).length > 0 && <button type="button" class="link" onClick={() => S.set({ overrides: { ...s.overrides, [m]: {} } })}>Vrátit výchozí pro {MODE[m].name.toLowerCase()}</button>}
     </Sheet>
+  );
+}
+
+function GpsStatus() {
+  const f = S.gps.value;
+  if (!f) return <p class="meta">Poloha teď není zapnutá.</p>;
+  return (
+    <>
+      <p class="meta">Teď ±{f.acc < 10 ? f.acc.toFixed(1).replace('.', ',') : Math.round(f.acc)} m{f.how === 'average' ? `, průměr z ${f.n} měření` : f.how === 'steps' ? ', dopočet podle kroků' : ''}. {corrected.value ? 'Platí tvoje oprava z mapy.' : 'Je značka vedle? Podrž prst na mapě tam, kde opravdu stojíš, a dej „Tady stojím“.'}</p>
+      {corrected.value && <button type="button" class="link" onClick={clearStand}>Zrušit opravu polohy</button>}
+    </>
   );
 }
 
@@ -325,10 +342,14 @@ export function SettingsSheet() {
       <h3>Navigace</h3>
       <Switch label="Hlasové pokyny" hint={hasCzechVoice() ? 'česky, bez internetu' : 'v telefonu chybí český hlas, přidáš ho v nastavení systému'} on={s.voice} set={(v) => { S.set({ voice: v }); if (v) speak('Hlas zapnut.'); }} />
       <Switch label="Automaticky ztmavit" hint="po 30 s navigace zůstane jen pokyn na černé, výrazně šetří baterii" on={s.autoDim} set={(v) => S.set({ autoDim: v })} />
+      <Switch label="Hlídat počasí na trase" hint="jen s internetem; odesílá se přibližné místo trasy (na 5 km)" on={s.weather} set={(v) => S.set({ weather: v })} />
+      <h3>Poloha</h3>
+      <Switch label="Zpřesňovat polohu" hint="hlídá skoky GPS, na místě průměruje, směr bere i z kompasu" on={s.precise} set={(v) => S.set({ precise: v })} />
+      <GpsStatus />
       <h3>Data</h3>
-      <p class="meta">Nic neodesíláme. Trasy, body i poloha zůstávají jen v tomhle telefonu, proto si občas udělej zálohu.</p>
+      <p class="meta">Trasy, body i poloha zůstávají jen v tomhle telefonu, proto si občas udělej zálohu.</p>
       <div class="row"><Btn icon="share" onClick={() => void backup()}>Zálohovat</Btn><Btn icon="upload" onClick={pickFiles}>Obnovit</Btn></div>
-      <p class="meta">Mapa © přispěvatelé OpenStreetMap (ODbL). Výšky: AWS Terrain Tiles (SRTM, EU-DEM a další). Přehled Evropy: Natural Earth.</p>
+      <p class="meta">Mapa © přispěvatelé OpenStreetMap (ODbL). Výšky: AWS Terrain Tiles (SRTM, EU-DEM a další). Přehled Evropy: Natural Earth. Počasí: Open-Meteo.com (CC BY 4.0).</p>
     </Sheet>
   );
 }

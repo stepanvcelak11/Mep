@@ -1,14 +1,15 @@
 import { useEffect, useRef } from 'preact/hooks';
-import { startGps } from '../app/gps';
+import { askSensors, startGps } from '../app/gps';
 import { setStop } from '../app/planner';
 import * as S from '../app/state';
 import { createMap, getMap } from '../map/mapview';
 import { updateReady } from '../app/update';
 import { Icon, Btn } from './bits';
 import { NavHud, RecBar } from './hud';
+import { LookSheet } from './look';
 import { LayersSheet, LibrarySheet, LoopSheet, MapsSheet, MenuSheet, ModeBar, pickOnMap, PlanSheet, PointSheet, Search, SettingsSheet } from './sheets';
 
-const SHEETS = { none: null, search: Search, point: PointSheet, plan: PlanSheet, loop: LoopSheet, menu: MenuSheet, library: LibrarySheet, maps: MapsSheet, settings: SettingsSheet, layers: LayersSheet };
+const SHEETS = { none: null, search: Search, point: PointSheet, plan: PlanSheet, loop: LoopSheet, menu: MenuSheet, library: LibrarySheet, maps: MapsSheet, settings: SettingsSheet, layers: LayersSheet, look: LookSheet };
 
 function onTap(lon: number, lat: number, name: string, hold: boolean) {
   if (S.nav.value) return;
@@ -23,7 +24,7 @@ export function App() {
   useEffect(() => { createMap(el.current!, onTap); }, []);
   const n = S.nav.value, panel = S.panel.value, Panel = n ? null : SHEETS[panel];
   const noMap = S.packsLoaded.value && !S.packs.value.some((p) => p.header.kind === 'map');
-  const locate = () => { startGps(); S.follow.value = S.follow.value === 'center' ? 'heading' : 'center'; if (S.gpsError.value) S.say(S.gpsError.value); else if (!S.gps.value) S.say('Hledám polohu…'); };
+  const locate = () => { startGps(); askSensors(); S.follow.value = S.follow.value === 'center' ? 'heading' : 'center'; if (S.gpsError.value) S.say(S.gpsError.value); else if (!S.gps.value) S.say('Hledám polohu…'); };
   return (
     <>
       <div id="map" ref={el} />

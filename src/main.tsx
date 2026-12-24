@@ -5,11 +5,13 @@ import './ui/app.css';
 import { importFiles, loadLibrary } from './app/library';
 import { startGps } from './app/gps';
 import './app/navigation';
+import './app/weather';
 import { loadPacks } from './app/packs';
 import { restoreRec } from './app/recorder';
 import * as S from './app/state';
 import { registerSw } from './app/update';
-import { getMap, MODE_COLOR } from './map/mapview';
+import { contrast, mix, onColor, readable } from './core/color';
+import { getMap } from './map/mapview';
 import { App } from './ui/App';
 
 render(<App />, document.getElementById('app')!);
@@ -17,8 +19,15 @@ render(<App />, document.getElementById('app')!);
 const root = document.documentElement;
 effect(() => {
   root.dataset.theme = S.theme.value;
-  root.style.setProperty('--accent', MODE_COLOR[S.mode.value]);
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', S.dim.value ? '#000000' : { day: '#ffffff', night: '#161b1e', sun: '#ffffff' }[S.theme.value]);
+  const t = S.theme.value, a = S.accent.value, { tint, corners, big } = S.settings.value.look, css = (k: string, v: string | null) => root.style.setProperty(k, v);
+  const plain = t === 'night' ? '#161b1e' : '#ffffff', bg = tint && t !== 'sun' ? mix(plain, a, 0.07) : plain;
+  // Barva, která by s panelem splynula (grafit v noci, bílá ve dne), se posune jen na dohled.
+  const fill = contrast(a, bg) < 1.6 ? readable(a, bg, 1.6) : a;
+  css('--accent', fill); css('--on', onColor(fill)); css('--bg', bg);
+  css('--fill', t === 'sun' ? null : tint ? mix(t === 'night' ? '#22292d' : '#f0f2ee', a, 0.1) : null);
+  css('--link', t === 'sun' ? null : readable(a, bg, 4.6));
+  css('--r', { round: '1', soft: '.55', sharp: '.15' }[corners]); css('--z', big ? '1.15' : '1');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', S.dim.value ? '#000000' : bg);
 });
 
 // Tlačítko Zpět na Androidu zavírá panely místo celé aplikace.
