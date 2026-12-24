@@ -7,6 +7,10 @@ import { parseGtfs } from '../src/core/transit/gtfs';
 import { type RideLeg, Transit } from '../src/core/transit/raptor';
 import { fetchOverpass } from '../src/worker/overpass';
 
+// Overpass odmítá klienty, kteří se nepředstaví; prohlížeč to dělá sám.
+const plain = globalThis.fetch;
+globalThis.fetch = (u, o) => plain(u, { ...o, headers: { 'User-Agent': 'map-source-check/1.0', Accept: '*/*', ...o?.headers } });
+
 let bad = 0;
 async function check(name: string, f: () => Promise<string>) {
   const t = Date.now();
