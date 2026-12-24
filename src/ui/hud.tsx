@@ -1,0 +1,87 @@
+import { useEffect, useState } from 'preact/hooks';
+import { vehicleName } from '../core/plan';
+import { hm, km, mins, near, pace, stopwatch } from '../app/format';
+import { routeFromCoords } from '../core/plan';
+import { call } from '../app/engine';
+import { offText, startNav, stopNav } from '../app/navigation';
+import { pauseRec, stopRec } from '../app/recorder';
+import * as S from '../app/state';
+import { Btn, Icon, TurnIcon } from './bits';
+
+export function NavHud() {
+  const n = S.nav.value;
+  const s = S.settings.value;
+  useEffect(() => {
+    if (!s.autoDim || S.dim.value || !n || n.arrived) return;
+    let t = window.setTimeout(() => { S.dim.value = true; }, 30000);
+    const wake = () => { clearTimeout(t); t = window.setTimeout(() => { S.dim.value = true; }, 30000); };
+    addEventListener('pointerdown', wake);
+    return () => { clearTimeout(t); removeEventListener('pointerdown', wake); };
+  }, [s.autoDim, S.dim.value, !!n, n?.arrived]);
+  if (!n) return null;
+  const f = S.gps.value, kmh = Math.round((f?.speed ?? 0) * 3.6), car = n.plan.route.mode === 'car', run = n.plan.route.mode === 'run';
+  const over = car && n.limit > 0 && kmh > n.limit + 3;
+  const ride = n.plan.transit && n.next?.turn === 'alight' ? n.plan.transit.segments.find((x) => x.type === 'ride' && n.next!.text.includes(x.leg.stops[x.leg.stops.length - 1].name)) : null;
+  const top = n.arrived ? <><TurnIcon t="arrive" /><div><strong>Jste v cíli</strong><span>{n.name}</span></div></>
+    : n.offRoute || n.off > 45 && n.along > 0 && !ride ? <><Icon n="refresh" size={44} /><div><strong>{offText(n.off)}</strong><span>{n.rerouting ? 'Počítám novou trasu…' : 'Vrať se na čáru'}</span></div></>
+      : n.next && <><TurnIcon t={n.next.turn} /><div><strong>{near(n.toNext)}</strong><span>{n.next.turn === 'arrive' ? 'Cíl' : [n.next.exit && `${n.next.exit}. výjezd`, n.next.street].filter(Boolean).join(' · ') || n.next.text}</span>{n.after && n.after.turn !== 'arrive' && n.after.at - n.next.at < (car ? 250 : 60) && <small>pak {n.after.text.toLowerCase()}</small>}</div></>;
+  if (S.dim.value) {
+    return (
+      <button type="button" class={`dim ${over ? 'over' : ''}`} onClick={() => { S.dim.value = false; }} aria-label="Zpět na mapu">
+        <div class="cue">{top}</div>
+        <p>{km(n.left)} · příjezd {hm(n.eta)}</p><small>Klepnutím zpět na mapu</small>
+      </button>
+    );
+  }
+  return (
+    <>
+      <div class={`cue ${n.offRoute ? 'alert' : ''}`} role="status">{top}</div>
+      {ride?.type === 'ride' && <div class="chip">{vehicleName(ride.leg.vehicle)} {ride.leg.line} → {ride.leg.head}</div>}
+      <div class="dash">
+        <div class="nums">
+          <div><b>{hm(n.eta)}</b><small>příjezd</small></div>
+          <div><b>{mins(Math.max(0, (n.eta - S.clock.value) / 1000))}</b><small>{km(n.left)}</small></div>
+          <div class={over ? 'over' : ''}><b>{run ? pace(f?.speed ? 1000 / f.speed : Infinity) : kmh}</b><small>{run ? 'min/km' : car && n.limit ? `z ${n.limit} km/h` : 'km/h'}</small></div>
+        </div>
+        <div class="row">
+          <button type="button" class="round" aria-label={s.voice ? 'Vypnout hlas' : 'Zapnout hlas'} onClick={() => S.set({ voice: !s.voice })}><Icon n={s.voice ? 'sound' : 'mute'} /></button>
+          <button type="button" class="round" aria-label="Úsporný režim s černou obrazovkou" onClick={() => { S.dim.value = true; }}><Icon n="moon" /></button>
+          {S.follow.value === 'free' && <Btn icon="arrow" onClick={() => { S.follow.value = 'heading'; }}>Vycentrovat</Btn>}
+          <Btn class="end" onClick={stopNav}>{n.arrived ? 'Hotovo' : 'Ukončit'}</Btn>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/** Lišta záznamu; ukazuje se i během navigace. */
+export function RecBar() {
+  const r = S.rec.value;
+  const [now, setNow] = useState(Date.now()), [open, setOpen] = useState(false);
+  useEffect(() => { if (!r) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [!!r]);
+  if (!r) return null;
+  const last = r.points[r.points.length - 1];
+  const back = async (trace: boolean) => {
+    setOpen(false);
+    if (trace) {
+      const c = r.points.map((p) => p.c).reverse(), ele = c.every((p) => p[2] !== null), o = S.settings.value.options, m = S.mode.value;
+      startNav({ route: routeFromCoords(c.map((p) => [p[0], p[1], p[2] ?? 0]), m, { car: 60, bike: o.bikeSpeed, run: 60 / o.runPace, foot: o.walkSpeed }[m], ele) }, 'Zpět po stopě');
+    } else try {
+      const f = S.gps.value ?? { lon: last.c[0], lat: last.c[1] }, s = r.points[0].c;
+      const [p] = await call('route', { points: [[f.lon, f.lat], [s[0], s[1]]], mode: S.mode.value, options: S.settings.value.options, alternatives: 0 });
+      startNav(p, 'Zpět na start');
+    } catch (e) { S.say((e as Error).message); }
+  };
+  return (
+    <div class={`recbar ${r.paused ? 'paused' : ''}`}>
+      <button type="button" class="recmain" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <i /><b>{km(r.length)}</b><span>{stopwatch((now - r.started) / 1000)}</span><span>{S.mode.value === 'foot' || S.mode.value === 'run' ? `${pace(r.length > 50 ? r.moving / (r.length / 1000) : Infinity)} /km` : `↗ ${Math.round(r.up)} m`}</span>
+      </button>
+      {open && <div class="row">
+        <Btn icon={r.paused ? 'play' : 'pause'} onClick={pauseRec}>{r.paused ? 'Pokračovat' : 'Pauza'}</Btn>
+        <Btn icon="stop" class="end" onClick={() => void stopRec()}>Uložit</Btn>
+        {r.length > 100 && !S.nav.value && <><Btn icon="back" onClick={() => void back(true)}>Zpět po stopě</Btn><Btn icon="home" onClick={() => void back(false)}>Nejkratší zpět</Btn></>}
+      </div>}
+    </div>
+  );
+}

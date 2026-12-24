@@ -1,0 +1,50 @@
+import type { BBox } from '../core/geo';
+import type { FetchTerrarium } from '../core/dem';
+
+/** Dotaz na Overpass: jen to, co aplikace opravdu kreslí nebo používá. */
+export function overpassQuery(b: BBox): string {
+  const box = `${b[1].toFixed(5)},${b[0].toFixed(5)},${b[3].toFixed(5)},${b[2].toFixed(5)}`;
+  return `[out:json][timeout:180][maxsize:1073741824][bbox:${box}];
+(way[highway];way[route=ferry];way[railway~"^(rail|tram|light_rail|narrow_gauge)$"];way[waterway~"^(river|canal|stream)$"];
+way[natural~"^(coastline|water|wood|grassland|scrub|heath|bare_rock|scree|wetland)$"];
+way[landuse~"^(forest|meadow|grass|orchard|vineyard|cemetery|recreation_ground|residential|industrial|commercial|retail|quarry|reservoir|basin)$"];
+way[leisure~"^(park|garden|pitch|golf_course)$"];
+way[amenity~"^(parking|fuel|hospital)$"];way[historic~"^(castle|ruins)$"];
+relation[type=multipolygon][~"^(natural|landuse|leisure)$"~"^(water|wood|forest|residential|park|reservoir|meadow)$"];);
+(._;>;);out body qt;
+(relation[route~"^(hiking|foot|bicycle)$"];relation[type=restriction];);out body qt;
+(node[place];node[amenity~"^(drinking_water|bench|shelter|toilets|fuel|charging_station|hospital|pharmacy)$"];
+node[natural~"^(peak|spring)$"];node[tourism~"^(viewpoint|alpine_hut|wilderness_hut)$"];node[historic~"^(castle|ruins)$"];
+node[railway~"^(station|halt|tram_stop)$"];node[highway=bus_stop];node["addr:housenumber"];);out body qt;`;
+}
+
+const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+
+export async function fetchOverpass(b: BBox, onBytes: (n: number) => void): Promise<unknown> {
+  let last = '';
+  for (const url of SERVERS) {
+    try {
+      const r = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: overpassQuery(b) }) });
+      if (!r.ok) { last = r.status === 429 || r.status === 504 ? 'Server OSM je přetížený, zkus to za pár minut.' : `Server OSM odpověděl ${r.status}.`; continue; }
+      const reader = r.body!.getReader(), parts: BlobPart[] = []; let n = 0;
+      for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value as Uint8Array<ArrayBuffer>); n += value.length; onBytes(n); }
+      return JSON.parse(await new Blob(parts).text());
+    } catch (e) { last = e instanceof SyntaxError ? 'Server OSM poslal neúplná data.' : 'Server OSM není dostupný. Jsi online?'; }
+  }
+  throw new Error(last);
+}
+
+export const fetchTerrarium: FetchTerrarium | null = typeof OffscreenCanvas === 'undefined' ? null : async (z, x, y) => {
+  for (let i = 0; i < 3; i++) {
+    try {
+      const r = await fetch(`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`);
+      if (r.status === 404) return null;
+      if (!r.ok) continue;
+      const bmp = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+      const c = new OffscreenCanvas(256, 256).getContext('2d', { willReadFrequently: true })!;
+      c.drawImage(bmp, 0, 0); bmp.close();
+      return { data: c.getImageData(0, 0, 256, 256).data, channels: 4 };
+    } catch { /* zkusit znovu */ }
+  }
+  throw new Error('Nepodařilo se stáhnout výškový model.');
+};

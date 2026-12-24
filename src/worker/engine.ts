@@ -1,0 +1,235 @@
+/// <reference lib="webworker" />
+import { buildPack } from '../core/builder';
+import { type PackHeader, Pack } from '../core/container';
+import { Dem } from '../core/dem';
+import { type BBox, bboxArea, distance, inBBox, type LonLat } from '../core/geo';
+import { fromOverpass } from '../core/osm';
+import { combine, joinRoutes, type Plan, type Segment } from '../core/plan';
+import { Graph, type Mode } from '../core/routing/graph';
+import type { RouteOptions } from '../core/routing/profiles';
+import { type Route, RouteError, Router } from '../core/routing/router';
+import { type SearchHit, SearchIndex } from '../core/search';
+import { decodeTimetable } from '../core/transit/format';
+import { packTransit } from '../core/transit/pack';
+import { Transit } from '../core/transit/raptor';
+import { fetchOverpass, fetchTerrarium } from './overpass';
+import { listPacks, removePack, savePack } from './storage';
+
+export interface PackInfo { header: PackHeader; blob: Blob; size: number }
+type Progress = (label: string, fraction: number | null) => void;
+
+let packs: Pack[] = [];
+/** Rozbalené části balíčků. Grafy jsou velké, proto se drží jen poslední dva. */
+const routers = new Map<string, Promise<Router>>();
+const dems = new Map<string, Promise<Dem | null>>();
+const indexes = new Map<string, Promise<SearchIndex>>();
+const transits = new Map<string, Promise<Transit>>();
+const key = (p: Pack) => `${p.header.id}@${p.header.created}`;
+
+function lazy<T>(m: Map<string, Promise<T>>, p: Pack, make: () => Promise<T>, keep = 8): Promise<T> {
+  const k = key(p);
+  let v = m.get(k);
+  if (v) m.delete(k); else { v = make(); v.catch(() => m.delete(k)); }
+  m.set(k, v);
+  while (m.size > keep) m.delete(m.keys().next().value!);
+  return v;
+}
+const demOf = (p: Pack) => lazy(dems, p, async () => (p.has('dem') ? Dem.decode(await p.read('dem')) : null));
+const routerOf = (p: Pack) => lazy(routers, p, async () => {
+  const g = new Graph(await p.read('graph'));
+  if (p.header.detail === 'main') g.reach = 40000;
+  return new Router(g, await demOf(p));
+}, 3);
+const indexOf = (p: Pack) => lazy(indexes, p, async () => SearchIndex.decode(await p.read('search')));
+const transitOf = (p: Pack) => lazy(transits, p, async () => new Transit(decodeTimetable(await p.read('timetable'))), 2);
+
+const LEVEL = { full: 0, roads: 1, main: 2 };
+const maps = () => packs.filter((p) => p.header.kind === 'map');
+const covering = (pts: LonLat[]) => maps().filter((p) => pts.every((q) => inBBox(p.header.bbox, q[0], q[1])))
+  .sort((a, b) => LEVEL[a.header.detail ?? 'full'] - LEVEL[b.header.detail ?? 'full'] || bboxArea(a.header.bbox) - bboxArea(b.header.bbox));
+
+async function withRouter<T>(pts: LonLat[], mode: Mode, fn: (r: Router) => T): Promise<T> {
+  const all = covering(pts), usable = all.filter((p) => (mode === 'car' ? p.header.detail !== 'main' : p.header.detail === 'full'));
+  if (!usable.length) {
+    if (all.length) throw new RouteError('Pro toto místo máš jen silniční mapu. Stáhni si podrobnou oblast.');
+    const each = pts.every((q) => covering([q]).length);
+    throw new RouteError(each ? 'Body leží v různých stažených oblastech. Pro takovou trasu stáhni jednu větší, která obsahuje oba.' : 'Pro toto místo nemáš staženou mapu.');
+  }
+  let err: unknown;
+  for (const p of usable) try { return fn(await routerOf(p)); } catch (e) { if (!(e instanceof RouteError)) throw e; err ??= e; }
+  throw err;
+}
+
+const transitFor = (pts: LonLat[]) => packs.filter((p) => p.header.kind === 'transit' && pts.every((q) => { const b = p.header.bbox; return inBBox([b[0] - 0.02, b[1] - 0.015, b[2] + 0.02, b[3] + 0.015], q[0], q[1]); }))
+  .sort((a, b) => bboxArea(a.header.bbox) - bboxArea(b.header.bbox));
+
+/**
+ * Dálková trasa autem: místními silnicemi na nejbližší hlavní tah, po něm přes hranice a u cíle zase místními.
+ */
+async function longHaul(pts: LonLat[], main: Pack, o: RouteOptions): Promise<Plan> {
+  const r = await routerOf(main), out: Route[] = [];
+  const missing = new Set<string>();
+  const hook = async (p: LonLat, which: string) => {
+    const s = r.g.snap(p[0], p[1], 'car');
+    if (!s) throw new RouteError(`${which} není v dosahu žádná hlavní silnice.`);
+    return [s.lon, s.lat] as LonLat;
+  };
+  const local = async (a: LonLat, b: LonLat, which: string) => {
+    if (distance(a[0], a[1], b[0], b[1]) < 30) return null;
+    try { return await withRouter([a, b], 'car', (x) => x.route([a, b], 'car', o)[0]); }
+    catch { missing.add(which); return straight(a, b, (distance(a[0], a[1], b[0], b[1]) * 1.4) / 11); }
+  };
+  for (let i = 1; i < pts.length; i++) {
+    const names = [i === 1 ? 'U startu' : `U bodu ${i}`, i === pts.length - 1 ? 'U cíle' : `U bodu ${i + 1}`];
+    const a = await hook(pts[i - 1], names[0]), b = await hook(pts[i], names[1]);
+    const first = await local(pts[i - 1], a, names[0]), last = await local(b, pts[i], names[1]);
+    out.push(...[first, r.route([a, b], 'car', o)[0], last].filter((x) => x !== null));
+  }
+  return { route: joinRoutes(out), notice: missing.size ? `${[...missing].join(' a ').replace(' a U', ' a u')} chybí podrobná mapa, úsek k hlavní silnici je jen vzdušnou čarou.` : undefined };
+}
+
+const infos = (): PackInfo[] => packs.map((p) => ({ header: p.header, blob: p.blob, size: p.blob.size }));
+const refresh = async () => { packs = await listPacks(); return infos(); };
+const slug = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'oblast';
+
+const api = {
+  list: () => refresh(),
+
+  async download(a: { url: string; id: string; size: number }, say: Progress) {
+    say('Stahuji', 0);
+    const r = await fetch(a.url).catch(() => { throw new Error('Stažení selhalo. Jsi online?'); });
+    if (!r.ok || !r.body) throw new Error(`Stažení selhalo (${r.status}).`);
+    await savePack(a.id, r.body, (n) => say('Stahuji', Math.min(1, n / a.size)));
+    return refresh();
+  },
+
+  /** Soubor z telefonu: hotový balíček, nebo zip s GTFS. */
+  async importFile(a: { file: Blob; name: string }, say: Progress) {
+    const magic = new Uint8Array(await a.file.slice(0, 4).arrayBuffer());
+    if (magic[0] === 0x50 && magic[1] === 0x4b) {
+      const name = a.name.replace(/\.zip$/i, '');
+      say('Zpracovávám jízdní řády', 0);
+      const { data } = await packTransit(a.file, { id: `mhd-${slug(name)}`, name: `MHD ${name}`, onProgress: (f) => say('Zpracovávám jízdní řády', f) });
+      await savePack(`mhd-${slug(name)}`, new Blob([data]));
+    } else {
+      const p = await Pack.open(a.file);
+      await savePack(p.header.id, a.file, (n) => say('Ukládám', n / a.file.size));
+    }
+    return refresh();
+  },
+
+  /** Vyrobí oblast přímo v telefonu z živých dat OpenStreetMap. */
+  async buildArea(a: { name: string; bbox: BBox }, say: Progress) {
+    say('Čekám na data OSM', null);
+    const json = await fetchOverpass(a.bbox, (n) => say(`Stahuji OSM (${(n / 1e6).toFixed(0)} MB)`, null));
+    const osm = fromOverpass(json as never);
+    const id = `moje-${slug(a.name)}`;
+    const data = await buildPack(osm, { id, name: a.name, bbox: a.bbox, detail: 'full', fetchTerrarium, onProgress: say });
+    await savePack(id, new Blob([data]));
+    return refresh();
+  },
+
+  async remove(a: { id: string }) {
+    await removePack(a.id);
+    return refresh();
+  },
+
+  async route(a: { points: LonLat[]; mode: Mode; options: RouteOptions; alternatives: number }): Promise<Plan[]> {
+    try {
+      return (await withRouter(a.points, a.mode, (r) => r.route(a.points, a.mode, a.options, a.alternatives))).map((route) => ({ route }));
+    } catch (e) {
+      const main = a.mode === 'car' && e instanceof RouteError ? covering(a.points).find((p) => p.header.detail === 'main') : undefined;
+      if (!main) throw e;
+      return [await longHaul(a.points, main, a.options)];
+    }
+  },
+
+  async loops(a: { start: LonLat; length: number; mode: Mode; options: RouteOptions; seed: number }): Promise<Plan[]> {
+    return (await withRouter([a.start], a.mode, (r) => r.loops(a.start, a.length, a.mode, a.options, a.seed))).map((route) => ({ route }));
+  },
+
+  /** Je pro tyto body nahraný jízdní řád platný v daný den? */
+  async transitStatus(a: { points: LonLat[]; day: number }): Promise<'none' | 'expired' | 'ok'> {
+    const c = transitFor(a.points);
+    if (!c.length) return 'none';
+    const iso = new Date(a.day).toISOString().slice(0, 10);
+    return c.some((p) => iso >= p.header.valid![0] && iso <= p.header.valid![1]) ? 'ok' : 'expired';
+  },
+
+  /**
+   * Chůze + MHD. Vrátí spojení, která jsou rychlejší než dojít pěšky, a vždy i čistě pěší trasu.
+   */
+  async multimodal(a: { from: LonLat; to: LonLat; day: number; time: number; options: RouteOptions }): Promise<Plan[]> {
+    const walk = (p: LonLat, q: LonLat) => withRouter([p, q], 'foot', (r) => r.route([p, q], 'foot', a.options)[0]);
+    let onFoot: Route | null = null, failed: unknown = null;
+    try { onFoot = await walk(a.from, a.to); } catch (e) { failed = e; }
+    const iso = new Date(a.day).toISOString().slice(0, 10);
+    const pack = transitFor([a.from, a.to]).find((p) => iso >= p.header.valid![0] && iso <= p.header.valid![1]);
+    const plans: Plan[] = [];
+    if (pack) {
+      const t = await transitOf(pack), stops = t.stopPoints(), LIMIT = 1500;
+      const reach = (p: LonLat) => withRouter([p], 'foot', (r) => r.reach(p, stops, a.options, LIMIT));
+      const [access, egress] = [await reach(a.from), await reach(a.to)];
+      const js = t.journeys({ from: a.from, to: a.to, day: a.day, time: a.time, access, egress, walkOnly: onFoot?.duration ?? 6 * 3600 });
+      for (const j of js) {
+        const segs: Segment[] = [];
+        for (const l of j.legs) {
+          if (l.type === 'ride') { segs.push({ type: 'ride', leg: l }); continue; }
+          if (distance(l.from[0], l.from[1], l.to[0], l.to[1]) < 15) continue;
+          const r = await walk(l.from, l.to).catch(() => straight(l.from, l.to, l.arr - l.dep));
+          segs.push({ type: 'walk', route: r, toName: l.toName, dep: l.dep, arr: l.arr });
+        }
+        plans.push(combine(j, segs, a.day));
+      }
+    }
+    if (onFoot) plans.push({ route: onFoot });
+    if (!plans.length) throw failed ?? new RouteError('Spojení se nepodařilo najít.');
+    return plans;
+  },
+
+  async search(a: { q: string; near: LonLat | null }): Promise<SearchHit[]> {
+    const all = await Promise.all(maps().map(async (p) => (await indexOf(p)).find(a.q, a.near)));
+    const seen = new Set<string>(), out: SearchHit[] = [];
+    // Překrývající se balíčky vracejí totéž místo dvakrát.
+    for (let i = 0; i < 12; i++) for (const l of all) {
+      const h = l[i]; if (!h) continue;
+      const k = `${h.name}|${h.lon.toFixed(2)}|${h.lat.toFixed(2)}`;
+      if (!seen.has(k)) { seen.add(k); out.push(h); }
+    }
+    return out.slice(0, 15);
+  },
+
+  async describe(a: { at: LonLat }): Promise<{ label: string; ele: number | null }> {
+    const p = covering([a.at])[0];
+    if (!p) return { label: '', ele: null };
+    const e = (await demOf(p))?.at(a.at[0], a.at[1]) ?? NaN;
+    return { label: (await indexOf(p)).describe(a.at[0], a.at[1]), ele: Number.isFinite(e) ? Math.round(e) : null };
+  },
+
+  /** Doplní výšky bodům, kterým chybí (GPX bez <ele>). */
+  async elevations(a: { coords: LonLat[] }): Promise<(number | null)[]> {
+    const p = covering(a.coords)[0], d = p ? await demOf(p) : null;
+    return a.coords.map((c) => { const e = d?.at(c[0], c[1]) ?? NaN; return Number.isFinite(e) ? e : null; });
+  },
+};
+
+function straight(from: LonLat, to: LonLat, sec: number): Route {
+  const l = distance(from[0], from[1], to[0], to[1]);
+  return { mode: 'foot', coords: [[...from, 0], [...to, 0]], dist: [0, l], time: [0, sec], length: l, duration: sec, up: 0, down: 0, maneuvers: [], limits: [], hasElevation: false, surfaces: { paved: 0, gravel: 0, ground: 0, unknown: l } };
+}
+
+export type Api = { [K in keyof typeof api]: (...a: Parameters<(typeof api)[K]>) => Promise<Awaited<ReturnType<(typeof api)[K]>>> };
+
+// Po jednom: vyhledávací pole routeru jsou sdílená a úložiště nesnese souběh.
+let queue: Promise<unknown> = Promise.resolve();
+const PARALLEL = new Set(['search', 'describe', 'elevations', 'transitStatus']);
+self.onmessage = (ev: MessageEvent<{ id: number; method: keyof typeof api; arg: never }>) => {
+  const { id, method, arg } = ev.data;
+  let last = 0;
+  const say: Progress = (label, fraction) => { const n = Date.now(); if (n - last < 100 && fraction !== 0) return; last = n; self.postMessage({ id, progress: { label, fraction } }); };
+  const go = async () => {
+    try { self.postMessage({ id, ok: await (api[method] as (a: never, s: Progress) => unknown)(arg, say) }); }
+    catch (e) { self.postMessage({ id, error: e instanceof Error ? e.message : String(e) }); }
+  };
+  if (PARALLEL.has(method)) void go(); else queue = queue.then(go);
+};

@@ -1,0 +1,144 @@
+name: Mapy a nasazení
+
+on:
+  push:
+  schedule:
+    - cron: '17 2 * * 1' # každé pondělí čerstvé mapy a jízdní řády
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with: { name: app, path: dist, retention-days: 3 }
+
+  czech:
+    runs-on: ubuntu-latest
+    needs: app
+    env: { NODE_OPTIONS: --max-old-space-size=14000 }
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "WEEK=$(date +%G-%V)" >> "$GITHUB_ENV"
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: out
+          key: cz-${{ env.WEEK }}-${{ hashFiles('packs/**', 'src/core/**', 'tools/**') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool jq
+          npm ci
+          curl -fsSL --retry 4 -o cz.osm.pbf https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf
+          tools/build-regions.sh cz.osm.pbf out
+      - uses: actions/upload-artifact@v4
+        with: { name: packs-cz, path: out, retention-days: 3 }
+
+  transit:
+    runs-on: ubuntu-latest
+    needs: app
+    env: { NODE_OPTIONS: --max-old-space-size=14000 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Jízdní řády
+        run: |
+          mkdir -p out
+          jq -r '.[] | select(.gtfs) | [.id, .gtfs, (.bbox | map(tostring) | join(",")), .name] | @tsv' packs/regions.json |
+          while IFS=$'\t' read -r id url bbox name; do
+            # Výpadek jednoho dopravce nesmí shodit zbytek.
+            curl -fsSL --retry 4 -o "$id.zip" "$url" && npx tsx tools/build-transit.ts --in "$id.zip" --id "$id" --name "$name" --bbox="$bbox" --out out < /dev/null || echo "::warning::$name se nepodařilo připravit"
+          done
+      - uses: actions/upload-artifact@v4
+        with: { name: packs-mhd, path: out, retention-days: 3 }
+
+  europe-data:
+    runs-on: ubuntu-latest
+    needs: app
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: stred, list: germany austria switzerland liechtenstein czech-republic slovakia poland hungary slovenia }
+          - { part: zapad, list: france belgium netherlands luxembourg monaco andorra spain portugal }
+          - { part: sever, list: great-britain ireland-and-northern-ireland isle-of-man denmark norway sweden finland iceland estonia latvia lithuania faroe-islands }
+          - { part: jihovychod, list: italy malta croatia bosnia-herzegovina serbia montenegro kosovo macedonia albania greece bulgaria romania moldova ukraine belarus turkey cyprus }
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "MONTH=$(date +%Y-%m)" >> "$GITHUB_ENV"
+      # Celá Evropa má přes 30 GB, proto se stahuje jen jednou za měsíc.
+      - id: cache
+        uses: actions/cache@v4
+        with: { path: part, key: "eu-${{ matrix.part }}-${{ env.MONTH }}-${{ hashFiles('tools/fetch-europe.sh') }}" }
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          mkdir -p part && tools/fetch-europe.sh part/${{ matrix.part }}.osm.pbf ${{ matrix.list }}
+      - uses: actions/upload-artifact@v4
+        with: { name: "eu-${{ matrix.part }}", path: part, retention-days: 3, compression-level: 0 }
+
+  europe:
+    runs-on: ubuntu-latest
+    needs: europe-data
+    env: { NODE_OPTIONS: --max-old-space-size=14500 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { pattern: eu-*, path: parts, merge-multiple: true }
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          osmium merge parts/*.osm.pbf -o europe.osm.pbf && ls -lh parts europe.osm.pbf && rm -rf parts
+          jq -r '.[] | select(.detail == "main") | [.id, (.bbox | map(tostring) | join(",")), .name] | @tsv' packs/regions.json |
+          while IFS=$'\t' read -r id bbox name; do npx tsx tools/build-pack.ts --in europe.osm.pbf --id "$id" --name "$name" --detail main --bbox="$bbox" --out out < /dev/null; done
+      - uses: actions/upload-artifact@v4
+        with: { name: packs-eu, path: out, retention-days: 3 }
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: [app, czech, transit, europe]
+    # Aplikace se nasadí, i když se některá mapa nepovede.
+    if: ${{ !cancelled() && needs.app.result == 'success' && github.ref_name == github.event.repository.default_branch }}
+    permissions: { contents: read, pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.pages.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with: { name: app, path: dist }
+      - uses: actions/download-artifact@v4
+        with: { pattern: packs-*, path: dist/packs, merge-multiple: true }
+      - run: npx tsx tools/build-catalog.ts dist/packs | tee -a "$GITHUB_STEP_SUMMARY"
+      - id: enabled
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" > /dev/null 2>&1; then echo "ok=1" >> "$GITHUB_OUTPUT"
+          else echo "::warning::GitHub Pages nejsou zapnuté. Settings → Pages → Source: GitHub Actions, pak spusť tento workflow znovu."; fi
+      - if: steps.enabled.outputs.ok
+        uses: actions/upload-pages-artifact@v3
+        with: { path: dist }
+      - if: steps.enabled.outputs.ok
+        id: pages
+        uses: actions/deploy-pages@v4

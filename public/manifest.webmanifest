@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "Mep – offline mapa a navigace",
+  "short_name": "Mep",
+  "description": "Offline mapa a navigace pro chůzi, běh, kolo a auto.",
+  "lang": "cs",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f4ee",
+  "theme_color": "#ffffff",
+  "categories": ["navigation", "travel", "sports"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "file_handlers": [
+    { "action": "./", "accept": { "application/gpx+xml": [".gpx"], "application/geo+json": [".geojson"], "application/octet-stream": [".mep"] } }
+  ]
+}

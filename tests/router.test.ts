@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import { buildGraph, selectRoads } from '../src/core/builder/graph';
+import { distance } from '../src/core/geo';
+import { OsmData } from '../src/core/osm';
+import { DEFAULT_OPTIONS } from '../src/core/routing/profiles';
+import { Graph } from '../src/core/routing/graph';
+import { Router } from '../src/core/routing/router';
+
+/** Mřížka 6×6 ulic po ~111 m; id uzlu = řádek*10+sloupec+1. */
+export function grid(tweak?: (d: OsmData) => void) {
+  const d = new OsmData();
+  const id = (r: number, c: number) => r * 10 + c + 1;
+  for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) d.addNode(id(r, c), 16.6 + c * 0.0015, 49.2 + r * 0.001);
+  for (let r = 0; r < 6; r++) d.ways.push({ id: 100 + r, refs: [0, 1, 2, 3, 4, 5].map((c) => id(r, c)), tags: { highway: 'residential', name: `Vodorovná ${r}` } });
+  for (let c = 0; c < 6; c++) d.ways.push({ id: 200 + c, refs: [0, 1, 2, 3, 4, 5].map((r) => id(r, c)), tags: { highway: 'residential', name: `Svislá ${c}` } });
+  tweak?.(d);
+  const g = new Graph(buildGraph(d, selectRoads(d, 'full'), null));
+  return new Router(g, null);
+}
+const P = (r: number, c: number): [number, number] => [16.6 + c * 0.0015, 49.2 + r * 0.001];
+const near = (a: number[], b: number[]) => distance(a[0], a[1], b[0], b[1]);
+
+describe('router', () => {
+  it('najde nejkratší cestu v mřížce', () => {
+    const [r] = grid().route([P(0, 0), P(5, 5)], 'foot', DEFAULT_OPTIONS);
+    const manhattan = near(P(0, 0), P(0, 5)) + near(P(0, 5), P(5, 5));
+    expect(Math.abs(r.length - manhattan)).toBeLessThan(3);
+    expect(r.duration).toBeCloseTo((r.length * 3.6) / 5, -1);
+    expect(near(r.coords[0], P(0, 0))).toBeLessThan(1);
+    expect(near(r.coords.at(-1)!, P(5, 5))).toBeLessThan(1);
+    expect(r.maneuvers[0].turn).toBe('depart');
+    expect(r.maneuvers.at(-1)!.turn).toBe('arrive');
+  });
+  it('trasa uvnitř jedné hrany', () => {
+    const [r] = grid().route([[16.6002, 49.2], [16.6010, 49.2]], 'foot', DEFAULT_OPTIONS);
+    expect(r.length).toBeCloseTo(near([16.6002, 49.2], [16.601, 49.2]), 0);
+  });
+  it('auto respektuje jednosměrku, chodec ne', () => {
+    const rt = grid((d) => { d.ways.find((w) => w.id === 100)!.tags.oneway = 'yes'; });
+    const back: [number, number][] = [P(0, 3), P(0, 0)];
+    const straight = near(P(0, 3), P(0, 0));
+    expect(rt.route(back, 'foot', DEFAULT_OPTIONS)[0].length).toBeCloseTo(straight, 0);
+    expect(rt.route(back, 'car', DEFAULT_OPTIONS)[0].length).toBeGreaterThan(straight + 200);
+  });
+  it('auto respektuje zákaz odbočení', () => {
+    // Vodorovná 0 -> Svislá 2 vlevo je zakázaná v uzlu (0,2).
+    const ban = (d: OsmData) => d.relations.push({ id: 1, tags: { type: 'restriction', restriction: 'no_left_turn' }, members: [{ type: 'w', ref: 100, role: 'from' }, { type: 'n', ref: 3, role: 'via' }, { type: 'w', ref: 202, role: 'to' }] });
+    const pts: [number, number][] = [P(0, 0), P(1, 2)];
+    const hits = (rt: Router) => { const c = rt.route(pts, 'car', DEFAULT_OPTIONS)[0].coords; const i = c.findIndex((q) => near(q, P(0, 2)) < 1); return i >= 0 && i + 1 < c.length && near(c[i + 1], P(1, 2)) < 1; };
+    const only = (d: OsmData) => { d.ways = d.ways.filter((w) => w.id === 100 || w.id === 202 || w.id === 101 || w.id === 203); };
+    expect(hits(grid((d) => only(d)))).toBe(true);
+    expect(hits(grid((d) => { only(d); ban(d); }))).toBe(false);
+  });
+  it('chodec nesmí na dálnici a auto na pěšinu', () => {
+    const rt = grid((d) => { d.ways.find((w) => w.id === 100)!.tags = { highway: 'motorway' }; d.ways.find((w) => w.id === 101)!.tags = { highway: 'path' }; });
+    const foot = rt.route([P(1, 0), P(1, 5)], 'foot', DEFAULT_OPTIONS)[0];
+    expect(foot.coords.every((c) => Math.abs(c[1] - 49.201) < 1e-6)).toBe(true);
+    const car = rt.route([P(2, 0), P(2, 5)], 'car', DEFAULT_OPTIONS)[0];
+    expect(car.coords.every((c) => Math.abs(c[1] - 49.201) > 1e-6 || [0, 1, 2, 3, 4, 5].some((k) => near(c, P(1, k)) < 1))).toBe(true);
+  });
+  it('zatáčky mají správnou stranu a pojmenování', () => {
+    const rt = grid((d) => { d.ways = d.ways.filter((w) => w.id === 100 || w.id === 203); d.ways.push({ id: 300, refs: [4, 5, 6], tags: { highway: 'residential' } }); });
+    const [r] = rt.route([P(0, 0), P(4, 3)], 'foot', DEFAULT_OPTIONS);
+    const t = r.maneuvers.find((m) => m.turn === 'left');
+    expect(t?.street).toBe('Svislá 3');
+  });
+  it('okruh se vrátí na start a drží délku', () => {
+    const rs = grid().loops(P(2, 2), 1500, 'run', DEFAULT_OPTIONS);
+    expect(rs.length).toBeGreaterThan(0);
+    for (const r of rs) { expect(near(r.coords[0], r.coords.at(-1)!)).toBeLessThan(2); expect(Math.abs(r.length - 1500)).toBeLessThan(700); }
+  });
+  it('dosah odpovídá trase', () => {
+    const rt = grid();
+    const t = rt.reach(P(0, 0), [{ lon: P(3, 2)[0], lat: P(3, 2)[1] }, { lon: P(5, 5)[0], lat: P(5, 5)[1] }], DEFAULT_OPTIONS, 500);
+    expect(t[0]).toBeCloseTo(rt.route([P(0, 0), P(3, 2)], 'foot', DEFAULT_OPTIONS)[0].duration, -1);
+    expect(t[1]).toBe(Infinity);
+  });
+});
