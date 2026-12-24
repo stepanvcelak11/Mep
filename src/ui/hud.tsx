@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { vehicleName } from '../core/plan';
-import { hm, km, mins, near, pace, stopwatch } from '../app/format';
+import { hm, hmin, km, near, pace, stopwatch } from '../app/format';
 import { routeFromCoords } from '../core/plan';
 import { call } from '../app/engine';
 import { offText, startNav, stopNav } from '../app/navigation';
@@ -30,7 +30,7 @@ export function NavHud() {
       : n.next && <><TurnIcon t={n.next.turn} /><div><strong>{near(n.toNext)}</strong><span>{n.next.turn === 'arrive' ? 'Cíl' : [n.next.exit && `${n.next.exit}. výjezd`, n.next.street].filter(Boolean).join(' · ') || n.next.text}</span>{n.after && n.after.turn !== 'arrive' && n.after.at - n.next.at < (car ? 250 : 60) && <small>pak {n.after.text.toLowerCase()}</small>}</div></>;
   if (S.dim.value) {
     return (
-      <button type="button" class={`dim ${over ? 'over' : ''}`} onClick={() => { S.dim.value = false; }} aria-label="Zpět na mapu">
+      <button type="button" class={`dim ${over ? 'over' : ''}`} onClick={() => { S.dim.value = false; }}>
         <div class="cue">{top}</div>
         <p>{km(n.left)} · příjezd {hm(n.eta)}</p><small>Klepnutím zpět na mapu</small>
       </button>
@@ -44,7 +44,7 @@ export function NavHud() {
       <div class="dash">
         <div class="nums">
           <div><b>{hm(n.eta)}</b><small>příjezd</small></div>
-          <div><b>{mins(Math.max(0, (n.eta - S.clock.value) / 1000))}</b><small>{km(n.left)}</small></div>
+          <div><b>{hmin(Math.max(0, (n.eta - S.clock.value) / 1000))}</b><small>{km(n.left)}</small></div>
           <div class={over ? 'over' : ''}><b>{run ? pace(f?.speed ? 1000 / f.speed : Infinity) : kmh}</b><small>{run ? 'min/km' : car && n.limit ? `z ${n.limit} km/h` : 'km/h'}</small></div>
         </div>
         <div class="row">

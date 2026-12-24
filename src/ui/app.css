@@ -94,7 +94,7 @@ button.primary, .sheet > footer .primary { background: var(--accent) !important;
 .stop > button:not(.ghost) { flex: 1; min-height: 48px; text-align: left; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 550; }
 .stop .none { color: var(--soft); font-weight: 400; }
 .stoptools { position: absolute; right: 2px; top: 0; bottom: 0; display: grid; align-content: center; }
-.transit { position: relative; margin-bottom: 8px; } .transit > .link { padding: 0 0 8px; } .transit .switch { padding-bottom: 2px; }
+.transit { position: relative; margin-bottom: 8px; } .transit > .link { padding: 8px 0 12px; } .transit .switch { padding-bottom: 2px; }
 .when { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; }
 .when input { flex: 1; min-height: 44px; border: 1px solid var(--line); border-radius: calc(11px * var(--r)); background: var(--fill); padding: 0 10px; }
 .cards { display: flex; gap: 8px; overflow-x: auto; margin: 0 -18px; padding: 3px 18px; scrollbar-width: none; }
@@ -128,7 +128,7 @@ button.primary, .sheet > footer .primary { background: var(--accent) !important;
 .swatches [aria-checked=true], .swatches .on { outline: 3px solid var(--link); outline-offset: 2px; }
 .swatches .text { border-radius: calc(12px * var(--r)); padding: 0 12px; background: var(--fill); display: inline-flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 550; cursor: pointer; }
 .swatches input { width: 24px; height: 24px; border: 0; padding: 0; background: none; }
-.shapes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 10px; }
+.shapes { display: grid; grid-template-columns: repeat(auto-fit, minmax(58px, 1fr)); gap: 6px; margin-top: 10px; }
 .shapes button, .presets button { display: grid; justify-items: center; font-size: 13px; padding: 4px 0 7px; border-radius: calc(13px * var(--r)); }
 .shapes [aria-checked=true] { background: var(--fill); outline: 2px solid var(--link); }
 .puckview { position: relative; width: 56px; height: 56px; display: block; } .puckview svg { position: absolute; inset: 0; width: 56px; height: 56px; }
@@ -199,3 +199,6 @@ body:has(.recbar) .jobchip { top: calc(var(--t) + 66px); }
 .nexttrip svg { color: var(--link); } .nexttrip span { flex: 1; } .nexttrip b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .goal { display: block; width: 100%; text-align: left; padding: 10px 0 2px; } .goal span { display: flex; justify-content: space-between; align-items: baseline; } .goal b { font-weight: 650; }
 .goal > i { display: block; height: 8px; margin-top: 6px; border-radius: 4px; background: var(--fill); overflow: hidden; } .goal > i > i { display: block; height: 100%; border-radius: 4px; background: var(--link); }
+.tiles dd, .nums b, .card strong, .field { white-space: nowrap; }
+@media (max-width: 350px) { .field { padding: 0 10px; gap: 7px; min-width: 0; overflow: hidden; } }
+body:has(.dash) .toast { bottom: calc(150px * var(--z) + var(--b)); } body:has(.dim) .toast { bottom: calc(24px + var(--b)); }

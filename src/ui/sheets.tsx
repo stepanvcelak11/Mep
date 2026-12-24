@@ -45,6 +45,8 @@ export function Search() {
     return () => clearTimeout(t);
   }, [q]);
   const target = S.searchFor.value;
+  // Řadí se podle toho, na co se člověk dívá, ale vzdálenost ho zajímá od něj.
+  const from = S.gps.value ? ([S.gps.value.lon, S.gps.value.lat] as [number, number]) : S.nearHere();
   const choose = (h: { name: string; lon: number; lat: number }, hit?: SearchHit) => {
     const p = { lon: h.lon, lat: h.lat, label: h.name };
     if (hit) { S.recent.value = [hit, ...S.recent.value.filter((r) => r.lon !== hit.lon)].slice(0, 6); localStorage.setItem('mep-recent', JSON.stringify(S.recent.value)); }
@@ -63,7 +65,7 @@ export function Search() {
         {target >= 0 && !q && <li><button type="button" onClick={() => { S.panel.value = 'plan'; pickOnMap.value = target; S.say('Klepni na místo v mapě'); }}><Icon n="pin" /><span>Vybrat na mapě</span></button></li>}
         {!q && ROLES.map(([r, t]) => { const p = S.points.value.find((x) => x.role === r); return p ? <li key={r}><button type="button" onClick={() => choose(p)}><Icon n={r} /><span>{t}</span>{S.gps.value && <em>{km(distance(S.gps.value.lon, S.gps.value.lat, p.lon, p.lat))}</em>}</button></li> : null; })}
         {saved.filter((p) => q || !p.role).slice(0, 5).map((p) => <li key={p.id}><button type="button" onClick={() => choose(p)}><Icon n="star" /><span>{p.name}<small>Uložený bod</small></span></button></li>)}
-        {(q.trim().length < 2 ? S.recent.value : hits).map((h) => <li key={`${h.name}${h.lon}`}><button type="button" onClick={() => choose(h, h)}><Icon n={ICON[h.kind] ?? 'pin'} /><span>{h.name}<small>{[h.kind !== 'saved' && KIND_LABEL[h.kind], h.context !== h.name && h.context].filter(Boolean).join(', ')}</small></span>{h.dist !== undefined && <em>{km(q.trim().length < 2 ? distance(...S.nearHere(), h.lon, h.lat) : h.dist)}</em>}</button></li>)}
+        {(q.trim().length < 2 ? S.recent.value : hits).map((h) => <li key={`${h.name}${h.lon}`}><button type="button" onClick={() => choose(h, h)}><Icon n={ICON[h.kind] ?? 'pin'} /><span>{h.name}<small>{[h.kind !== 'saved' && KIND_LABEL[h.kind], h.context !== h.name && h.context].filter(Boolean).join(', ')}</small></span>{h.dist !== undefined && <em>{km(distance(...from, h.lon, h.lat))}</em>}</button></li>)}
       </ul>
       {q.trim().length > 1 && !hits.length && !busy && !saved.length && (noMaps
         ? <div class="empty"><p>Hledá se v mapách uložených v telefonu a zatím tu žádná není.</p><Btn class="primary" icon="download" onClick={go('maps')}>Stáhnout mapu</Btn></div>

@@ -121,9 +121,14 @@ export function fit(coords: number[][], animate = true) {
 }
 
 function bindData() {
+  let drawn: object | null = null, drawnAt = 0;
   effect(() => {
     const n = nav.value;
+    if (!n) drawn = null;
     if (n) {
+      // Zhasnutá mapa ani pár metrů postupu za překreslení nestojí.
+      if (dim.value || (drawn === n.plan && Math.abs(n.along - drawnAt) < 3)) return;
+      drawn = n.plan; drawnAt = n.along;
       const { route: r, rides } = n.plan, out: Feature[] = [], split = (a: number, b: number) => r.coords.filter((_, i) => r.dist[i] >= a - 0.01 && r.dist[i] <= b + 0.01);
       const here = pointAt(r.coords, r.dist, n.along);
       out.push(line([...split(0, n.along), here], { k: 'done' }), line([here, ...split(n.along, Infinity)], { k: 'main' }));
@@ -198,12 +203,18 @@ function bindMarkers() {
     if (!f) return;
     // Bez nového fixu poloha stárne; zešedne, ať se nevydává za živou.
     clearTimeout(faded); puckEl.classList.remove('old'); faded = window.setTimeout(() => puckEl.classList.add('old'), 20000);
+    if (dim.value || (f.acc <= 15 && !data.acc.features.length)) return;
     push('acc', fc(f.acc > 15 ? [{ type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [Array.from({ length: 41 }, (_, i) => destination(f.lon, f.lat, i * 9, f.acc))] } }] : []));
   });
+  let last = '';
   effect(() => {
     const f = place(), g = gps.value, how = follow.value;
-    if (!f || !g || how === 'free' || dim.value) return;
+    if (!f || !g || how === 'free' || dim.value) { last = ''; return; }
     const n = nav.peek(), up = how === 'heading';
+    // Když se poloha pohnula o míň než asi metr a směr o pár stupňů, mapu nepřekreslovat. Při stání to šetří baterii.
+    const now = `${how}${!!n}${f.lon.toFixed(5)},${f.lat.toFixed(5)},${up && f.heading !== null ? Math.round(f.heading / 3) : ''},${(g.speed ?? 0) > 22}`;
+    if (now === last) return;
+    last = now;
     map.easeTo({
       center: [f.lon, f.lat], bearing: up && f.heading !== null ? f.heading : up ? map.getBearing() : 0, duration: 900, easing: (t) => t,
       zoom: n ? (n.plan.route.mode === 'car' ? ((g.speed ?? 0) > 22 ? 14.5 : 16) : 16.8) : Math.max(map.getZoom(), 14.5), pitch: n && n.plan.route.mode === 'car' ? 45 : 0,
