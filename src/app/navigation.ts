@@ -1,4 +1,4 @@
-import type { LonLat } from '../core/geo';
+import { bearing, type LonLat } from '../core/geo';
 import type { Plan } from '../core/plan';
 import { matchRoute, timeAt } from '../core/tracker';
 import { call } from './engine';
@@ -18,7 +18,7 @@ export function startNav(p: Plan, name: string, via: LonLat[] = []) {
   announced = new Set(); strikes = 0; lastReroute = 0;
   const end = p.route.coords[p.route.coords.length - 1];
   goal = [...via, [end[0], end[1]]];
-  nav.value = { plan: p, along: 0, off: 0, offRoute: false, next: p.route.maneuvers[1] ?? p.route.maneuvers[0] ?? null, after: null, toNext: 0, left: p.route.length, eta: Date.now() + p.route.duration * 1000, limit: 0, rerouting: false, arrived: false, name };
+  nav.value = { plan: p, along: 0, off: 0, offRoute: false, next: p.route.maneuvers[1] ?? p.route.maneuvers[0] ?? null, after: null, toNext: 0, left: p.route.length, eta: Date.now() + p.route.duration * 1000, limit: 0, rerouting: false, arrived: false, name, toward: null };
   panel.value = 'none'; follow.value = 'heading';
   if (p.route.maneuvers[0]) speak(p.route.maneuvers[0].text, true);
   if (gps.value) update(gps.value);
@@ -47,7 +47,7 @@ function update(f: Fix) {
   const eta = n.plan.transit && along < (rides?.[rides.length - 1]?.[1] ?? 0)
     ? localMidnight(n.plan.transit.day) + n.plan.transit.journey.arr * 1000 : Date.now() + (route.duration - timeAt(route, along)) * 1000;
   const arrived = left < Math.max(12, Math.min(25, f.acc)) && m.off < limit && along > 0;
-  nav.value = { ...n, along, off: m.off, offRoute, next, after: route.maneuvers[idx + 1] ?? null, toNext, left, eta, limit: lim, arrived };
+  nav.value = { ...n, along, off: m.off, offRoute, next, after: route.maneuvers[idx + 1] ?? null, toNext, left, eta, limit: lim, arrived, toward: m.off > 15 ? bearing(f.lon, f.lat, m.lon, m.lat) : null };
   if (arrived) { speak('Jste v cíli.', true); navigator.vibrate?.([200, 100, 200]); dim.value = false; return; }
   if (offRoute) { void reroute(f); return; }
   if (next) announce(next.text, next.at, toNext, f.speed ?? 1.4, next.turn === 'alight');
@@ -83,4 +83,4 @@ async function reroute(f: Fix) {
 const passed = (p: Plan, g: LonLat, along: number) => matchRoute(p.route, g[0], g[1], null, 1e9).along <= along;
 
 onFix(update);
-export const offText = (m: number) => `Mimo trasu ${near(m)}`;
+export const offText = (m: number) => `Mimo trasu ${near(m).replace(' ', '\u00a0')}`;

@@ -7,7 +7,7 @@ import { classifyRoad, F } from '../src/core/tags';
 describe('GPX', () => {
   it('zápis a čtení se shodují', () => {
     const g = parseGpx(writeGpx({ name: 'Špilberk & <okolí>', coords: [[16.6, 49.19, 280], [16.601, 49.191, 285.5]], times: [1e12, 1e12 + 5000], points: [{ name: 'Pítko "U Lva"', lon: 16.5, lat: 49.1 }] }));
-    expect(g.tracks[0]).toEqual({ name: 'Špilberk & <okolí>', kind: 'trk', coords: [[16.6, 49.19, 280], [16.601, 49.191, 285.5]], times: [1e12, 1e12 + 5000] });
+    expect(g.tracks[0]).toEqual({ name: 'Špilberk & <okolí>', kind: 'trk', coords: [[16.6, 49.19, 280], [16.601, 49.191, 285.5]], times: [1e12, 1e12 + 5000], starts: [] });
     expect(g.points).toEqual([{ name: 'Pítko "U Lva"', lon: 16.5, lat: 49.1 }]);
   });
   it('cizí formáty: CDATA, samouzavírací body, prohozené atributy', () => {

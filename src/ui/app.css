@@ -197,3 +197,5 @@ body:has(.recbar) .jobchip { top: calc(var(--t) + 66px); }
 .splits table { width: 100%; border-collapse: collapse; font-size: 15px; } .splits :is(td, th) { text-align: right; padding: 7px 0; border-bottom: 1px solid var(--line); font-weight: 450; } .splits th { color: var(--soft); font-size: 13.5px; } .splits :is(td, th):first-child { text-align: left; }
 .nexttrip { display: flex; width: 100%; gap: 12px; align-items: center; text-align: left; padding: 6px 10px 12px; color: var(--ink); }
 .nexttrip svg { color: var(--link); } .nexttrip span { flex: 1; } .nexttrip b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal { display: block; width: 100%; text-align: left; padding: 10px 0 2px; } .goal span { display: flex; justify-content: space-between; align-items: baseline; } .goal b { font-weight: 650; }
+.goal > i { display: block; height: 8px; margin-top: 6px; border-radius: 4px; background: var(--fill); overflow: hidden; } .goal > i > i { display: block; height: 100%; border-radius: 4px; background: var(--link); }

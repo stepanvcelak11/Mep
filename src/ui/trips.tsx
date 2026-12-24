@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { distance } from '../core/geo';
 import type { Plan } from '../core/plan';
 import type { Mode } from '../core/routing/graph';
-import { calendarEvent, type Period, summarize, trackStats } from '../core/stats';
+import { calendarEvent, type Period, segmentStarts, summarize, trackDistance, trackStats } from '../core/stats';
 import { hm, km, mins, MODE, pace, stopwatch } from '../app/format';
 import { exportItem, itemToPlan, patchItem, removeItem, share } from '../app/library';
 import { startNav } from '../app/navigation';
@@ -24,9 +23,9 @@ export const openItem = (id: string) => { S.itemId.value = id; S.panel.value = '
 const Tiles = ({ list }: { list: [string, string][] }) => <dl class="tiles">{list.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 
 /** Rychlost podél trasy; prst nebo myš ukáže hodnotu i místo na mapě. */
-function SpeedChart({ speeds, length, mode, avg, coords }: { speeds: number[]; length: number; mode: Mode; avg: number; coords: number[][] }) {
+function SpeedChart({ speeds, length, mode, avg, coords, starts }: { speeds: number[]; length: number; mode: Mode; avg: number; coords: [number, number, number | null][]; starts: number[] }) {
   const [at, setAt] = useState<number | null>(null), W = 340, H = 72, n = speeds.length;
-  const dist = useMemo(() => { const d = [0]; for (let i = 1; i < coords.length; i++) d.push(d[i - 1] + distance(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1])); return d; }, [coords]);
+  const dist = useMemo(() => trackDistance(coords, starts), [coords]);
   if (n < 5) return null;
   const top = Math.max(...speeds) * 1.05, x = (i: number) => ((i + 0.5) / n) * W, y = (v: number) => H - (v / top) * (H - 4);
   const move = (e: PointerEvent) => {
@@ -51,7 +50,7 @@ export function ItemSheet() {
   useEffect(() => { setP(null); if (i && i.kind !== 'overlay') void itemToPlan(i).then(setP, () => {}); }, [i?.id]);
   const planned = i?.plannedAt ?? null;
   useEffect(() => { trip.value = p && planned ? { plan: p, at: planned } : null; return () => { trip.value = null; }; }, [p, planned]);
-  const st = useMemo(() => (i?.times ? trackStats(i.coords.flat(), i.times, { foot: 1000, run: 1000, bike: 5000, car: 10000 }[i.mode]) : null), [i?.id, i?.mode]);
+  const st = useMemo(() => (i?.times ? trackStats(i.coords.flat(), i.times, { foot: 1000, run: 1000, bike: 5000, car: 10000 }[i.mode], segmentStarts(i.coords)) : null), [i?.id, i?.mode]);
   if (!i) return null;
   const back = () => { S.panel.value = 'library'; }, flat = i.coords.flat(), track = i.kind === 'track';
   const local = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -78,7 +77,7 @@ export function ItemSheet() {
       </>}
 
       {p && <Elevation route={p.route} />}
-      {st && <SpeedChart speeds={st.speeds} length={st.length} mode={i.mode} avg={st.avg} coords={flat as never} />}
+      {st && <SpeedChart speeds={st.speeds} length={st.length} mode={i.mode} avg={st.avg} coords={flat} starts={segmentStarts(i.coords)} />}
       {st && st.splits.length > 1 && <details class="splits"><summary>Po úsecích</summary><table>
         <thead><tr><th>Úsek</th><th>Čas</th><th>{i.mode === 'run' ? 'Tempo' : 'Rychlost'}</th><th>Výška</th></tr></thead>
         <tbody>{st.splits.map((s, k) => <tr key={k}><td>{s.length > 999 ? `${k + 1}. (${km(s.length)})` : km(s.length)}</td><td>{stopwatch(s.time)}</td><td>{rate(s.length / s.time, i.mode)}</td><td>{s.climb > 0 ? '+' : s.climb < -0.5 ? '−' : ''}{Math.abs(Math.round(s.climb))} m</td></tr>)}</tbody></table></details>}
@@ -93,6 +92,25 @@ export function ItemSheet() {
   );
 }
 
+/** Týdenní cíl v kilometrech, zvlášť pro každý pohyb. */
+function Goal({ m, done, now }: { m: Mode | 'all'; done: number; now: boolean }) {
+  const goals = S.settings.value.goals, g = goals[m];
+  const edit = () => {
+    const v = prompt('Kolik kilometrů týdně? Nula cíl zruší.', String(g ?? (m === 'bike' ? 50 : 20)))?.trim().replace(',', '.');
+    if (!v) return;
+    if (!Number.isFinite(+v) || +v < 0) { S.say('Zadej číslo, třeba 20.'); return; }
+    S.set({ goals: { ...goals, [m]: Math.min(5000, +v) || undefined } });
+  };
+  if (!g) return <button type="button" class="link" onClick={edit}>Nastavit týdenní cíl</button>;
+  const left = g * 1000 - done, daysLeft = 7 - ((new Date(S.clock.value).getDay() + 6) % 7);
+  return (
+    <button type="button" class="goal" onClick={edit} aria-label={`Týdenní cíl ${g} km, hotovo ${km(done)}. Upravit.`}>
+      <span><b>{left <= 0 ? 'Cíl splněn' : `Do cíle ${km(left)}`}</b><small>{left > 0 && now && daysLeft > 1 ? `${km(left / daysLeft)} denně` : `z ${g.toLocaleString('cs')} km`}</small></span>
+      <i><i style={{ width: `${Math.min(100, (done / (g * 1000)) * 100)}%` }} /></i>
+    </button>
+  );
+}
+
 export function StatsSheet() {
   const [period, setPeriod] = useState<Period>('week'), [back, setBack] = useState(0), [m, setM] = useState<Mode | 'all'>('all'), [bar, setBar] = useState<number | null>(null);
   const tracks = S.items.value.filter((i) => i.kind === 'track'), mine = tracks.filter((i) => m === 'all' || i.mode === m);
@@ -100,7 +118,7 @@ export function StatsSheet() {
   const longest = mine.reduce<S.Item | null>((a, i) => (!a || i.length > a.length ? i : a), null), highest = mine.reduce<S.Item | null>((a, i) => (i.up > (a?.up ?? 20) ? i : a), null);
   const best = useMemo(() => {
     const out = new Map<number, { time: number; item: S.Item }>();
-    if (m === 'run') for (const i of mine) for (const b of (i.times && trackStats(i.coords.flat(), i.times)?.best) || []) if (b.time < (out.get(b.length)?.time ?? Infinity)) out.set(b.length, { time: b.time, item: i });
+    if (m === 'run') for (const i of mine) for (const b of (i.times && trackStats(i.coords.flat(), i.times, 1000, segmentStarts(i.coords))?.best) || []) if (b.time < (out.get(b.length)?.time ?? Infinity)) out.set(b.length, { time: b.time, item: i });
     return [...out].sort((a, b) => a[0] - b[0]);
   }, [m, S.items.value]);
   const rec = (name: string, val: string, i: S.Item) => <li key={name}><button type="button" onClick={() => openItem(i.id)}><Icon n={i.mode} /><span>{name}<small>{i.name}</small></span><b>{val}</b></button></li>;
@@ -118,6 +136,7 @@ export function StatsSheet() {
         <div class="bars" role="group" aria-label={`Vzdálenost, ${s.label}`} onPointerLeave={(e) => { if (e.pointerType === 'mouse') setBar(null); }}>
           {s.bars.map((b, i) => <button type="button" key={i} aria-label={`${b.full}: ${km(b.length)}`} aria-pressed={bar === i} onPointerEnter={(e) => { if (e.pointerType === 'mouse') setBar(i); }} onClick={(e) => setBar(bar === i && (e as unknown as PointerEvent).pointerType !== 'mouse' ? null : i)}><i style={{ height: `${b.length ? Math.max(3, Math.round((b.length / top) * 126)) : 0}px` }} /><small>{b.label}</small></button>)}
         </div>
+        {period === 'week' && <Goal m={m} done={s.length} now={back === 0} />}
         <Tiles list={[['Cest', String(s.count)], ['V pohybu', s.time ? mins(s.time) : '0 min'], ['Nastoupáno', `${Math.round(s.up).toLocaleString('cs')} m`]]} />
         {longest && <><h3>Rekordy{m === 'all' ? '' : `: ${MODE[m].name.toLowerCase()}`}</h3>
           <ul class="list">{rec('Nejdelší', km(longest.length), longest)}{highest && rec('Nejvíc nastoupáno', `${highest.up} m`, highest)}

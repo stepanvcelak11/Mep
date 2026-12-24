@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { calendarEvent, summarize, trackStats } from '../src/core/stats';
+import { parseGpx, writeGpx } from '../src/core/gpx';
+import { calendarEvent, segmentStarts, splitAt, summarize, trackStats } from '../src/core/stats';
 
 const LAT = 49.2, K = 111320 * Math.cos((LAT * Math.PI) / 180) * 1.0011;
 /** Stopa po 5 s zadanou rychlostí; druhý prvek = pauza v sekundách po bodu. */
@@ -49,4 +50,14 @@ it('oblast stažená po dílech nemá zdvojené prvky', async () => {
   const r = overpassReader(); r.add({ elements: [n(1), n(2), w] }); r.add({ elements: [n(2), n(3), w] });
   expect(r.data.nodes).toHaveLength(3); expect(r.data.ways).toHaveLength(1); expect(r.data.line(r.data.ways[0])).toHaveLength(2);
   expect(splitBBox([0, 0, 4, 2], 2)).toEqual([[0, 0, 2, 1], [2, 0, 4, 1], [0, 1, 2, 2], [2, 1, 4, 2]]);
+});
+
+it('pauza s přejezdem jinam nepřidá kilometry a přežije GPX', () => {
+  const a = track([{ v: 3, s: 600 }]), b = track([{ v: 3, s: 600 }]);
+  const c = [...a.c, ...b.c.map((p) => [p[0] + 0.5, p[1], p[2]] as [number, number, number])], t = [...a.t, ...b.t.map((x) => x + 2400000)], starts = [a.c.length];
+  const s = trackStats(c, t, 1000, starts)!;
+  expect(s.length).toBeGreaterThan(3550); expect(s.length).toBeLessThan(3650); expect(s.moving).toBeCloseTo(1200, -1); expect(s.max).toBeLessThan(3.3); expect(s.paused).toBeGreaterThan(1700);
+  expect(segmentStarts(splitAt(c, starts))).toEqual(starts);
+  const g = parseGpx(writeGpx({ name: 'x', coords: c, times: t, starts })).tracks[0];
+  expect(g.starts).toEqual(starts); expect(g.coords).toHaveLength(c.length);
 });

@@ -1,5 +1,6 @@
 import type { FeatureCollection, Position } from 'geojson';
 import { climb, cumulative } from '../core/geo';
+import { segmentStarts, splitAt, trackDistance } from '../core/stats';
 import { parseGpx, writeGpx } from '../core/gpx';
 import type { Plan } from '../core/plan';
 import { routeFromCoords } from '../core/plan';
@@ -25,6 +26,11 @@ export async function patchItem(id: string, p: Partial<Item>) {
 }
 export async function removeItem(id: string) { await dbDel('items', id); items.value = items.value.filter((i) => i.id !== id); }
 export async function savePoint(p: Omit<SavedPoint, 'id'>) { const s = { ...p, id: uid() }; await dbPut('points', s); points.value = [...points.value, s]; return s; }
+/** Domov a práce jsou vždy jen jedny; nové místo nahradí staré. */
+export async function setRole(role: 'home' | 'work', at: { lon: number; lat: number }) {
+  for (const p of points.value.filter((x) => x.role === role)) await removePoint(p.id);
+  return savePoint({ name: role === 'home' ? 'Domov' : 'Práce', lon: at.lon, lat: at.lat, role });
+}
 export async function removePoint(id: string) { await dbDel('points', id); points.value = points.value.filter((p) => p.id !== id); }
 
 /** `via` = body z plánovače, aby šla trasa později upravit; „Moje poloha“ se uloží jako pevné místo. */
@@ -54,7 +60,7 @@ export async function share(name: string, data: string, type: string) {
 const fileName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'trasa';
 export const exportItem = (i: Item) => (i.geojson
   ? share(`${fileName(i.name)}.geojson`, JSON.stringify(i.geojson), 'application/geo+json')
-  : share(`${fileName(i.name)}.gpx`, writeGpx({ name: i.name, coords: i.coords.flat(), times: i.times }), 'application/gpx+xml'));
+  : share(`${fileName(i.name)}.gpx`, writeGpx({ name: i.name, coords: i.coords.flat(), times: i.times, starts: segmentStarts(i.coords) }), 'application/gpx+xml'));
 export const exportPlan = (p: Plan, name: string) => share(`${fileName(name)}.gpx`, writeGpx({ name, coords: p.route.hasElevation ? p.route.coords : p.route.coords.map((c) => [c[0], c[1], null]) }), 'application/gpx+xml');
 
 export function backup() {
@@ -70,9 +76,9 @@ export async function importFiles(files: Iterable<File>) {
     if (text.trimStart().startsWith('<')) {
       const g = parseGpx(text);
       for (const t of g.tracks) {
-        const el = t.coords.map((c) => c[2]).filter((e) => e !== null), cum = cumulative(t.coords as never);
+        const el = t.coords.map((c) => c[2]).filter((e) => e !== null), cum = trackDistance(t.coords, t.starts);
         const times = t.times.every((x) => x !== null) ? (t.times as number[]) : undefined;
-        await addItem({ kind: t.kind === 'trk' && times ? 'track' : 'route', name: t.name || name, mode: mode.value, coords: [t.coords], times, length: cum[cum.length - 1], up: Math.round(climb(el).up), duration: times && (times[times.length - 1] - times[0]) / 1000, visible: true });
+        await addItem({ kind: t.kind === 'trk' && times ? 'track' : 'route', name: t.name || name, mode: mode.value, coords: splitAt(t.coords, t.starts), times, length: cum[cum.length - 1], up: Math.round(climb(el).up), duration: times && (times[times.length - 1] - times[0]) / 1000, visible: true });
       }
       for (const p of g.points) await savePoint(p);
       say(`Importováno: ${[g.tracks.length && `${g.tracks.length}× trasa`, g.points.length && `${g.points.length}× bod`].filter(Boolean).join(', ')}`);

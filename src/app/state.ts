@@ -17,10 +17,10 @@ export interface Puck { shape: 'dot' | 'arrow' | 'drop' | 'ring' | 'car' | 'diam
 export interface Settings {
   mode: Mode; theme: 'auto' | ThemeName; overrides: LayerOverrides; options: RouteOptions;
   voice: boolean; autoDim: boolean; withTransit: boolean; loopKm: number;
-  look: Look; puck: Puck; precise: boolean; weather: boolean;
+  look: Look; puck: Puck; precise: boolean; weather: boolean; goals: Partial<Record<Mode | 'all', number>>;
 }
 export const DEFAULTS: Settings = { mode: 'foot', theme: 'auto', overrides: {}, options: DEFAULT_OPTIONS, voice: true, autoDim: false, withTransit: true, loopKm: 5,
-  look: { accent: 'mode', corners: 'round', tint: false, big: false }, puck: { shape: 'dot', color: '#1a73d9', edge: '#ffffff', size: 1, pulse: false, emoji: '🙂', photo: '' }, precise: true, weather: true };
+  look: { accent: 'mode', corners: 'round', tint: false, big: false }, puck: { shape: 'dot', color: '#1a73d9', edge: '#ffffff', size: 1, pulse: false, emoji: '🙂', photo: '' }, precise: true, weather: true, goals: {} };
 function load(): Settings {
   try { const s = JSON.parse(localStorage.getItem('mep') ?? '{}') as Partial<Settings>; return { ...DEFAULTS, ...s, options: { ...DEFAULT_OPTIONS, ...s.options }, look: { ...DEFAULTS.look, ...s.look }, puck: { ...DEFAULTS.puck, ...s.puck } }; } catch { return DEFAULTS; }
 }
@@ -75,17 +75,20 @@ export const plan = computed<Plan | null>(() => plans.value[planIndex.value] ?? 
 export interface NavState {
   plan: Plan; along: number; off: number; offRoute: boolean; next: Maneuver | null; after: Maneuver | null; toNext: number;
   left: number; eta: number; limit: number; rerouting: boolean; arrived: boolean; name: string;
+  /** Azimut k nejbližšímu bodu trasy, když se nepřepočítává. */
+  toward: number | null;
 }
 export const nav = signal<NavState | null>(null);
 export const dim = signal(false);
 export const follow = signal<'free' | 'center' | 'heading'>('free');
 
-export interface RecPoint { c: [number, number, number | null]; t: number }
+/** `cut` = první bod po pauze, spojnice k předchozímu se nepočítá. */
+export interface RecPoint { c: [number, number, number | null]; t: number; cut?: boolean }
 export interface Recording { id: string; started: number; points: RecPoint[]; length: number; up: number; paused: boolean; moving: number }
 export const rec = signal<Recording | null>(null);
 
 export interface Item { id: string; kind: 'track' | 'route' | 'overlay'; name: string; created: number; visible: boolean; color: string; mode: Mode; coords: [number, number, number | null][][]; times?: number[]; plannedAt?: number; via?: Place[]; length: number; up: number; duration?: number; geojson?: GeoJSON.FeatureCollection }
-export interface SavedPoint { id: string; name: string; lon: number; lat: number }
+export interface SavedPoint { id: string; name: string; lon: number; lat: number; role?: 'home' | 'work' }
 export const items = signal<Item[]>([]);
 /** Položka otevřená v detailu. */
 export const itemId = signal<string | null>(null);

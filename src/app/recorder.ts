@@ -1,4 +1,5 @@
 import { climb, distance } from '../core/geo';
+import { splitAt } from '../core/stats';
 import { call } from './engine';
 import { dbAll, dbDel, dbPut, uid } from './db';
 import { askSensors, onFix, startGps } from './gps';
@@ -10,17 +11,21 @@ let unsaved = 0;
 const persist = () => { if (rec.value) { unsaved = 0; void dbPut('rec', rec.value).catch(() => say('Záznam se nedaří ukládat, je plná paměť?')); } };
 
 export function startRec() {
-  startGps(); askSensors();
+  startGps(); askSensors(); resumed = false;
   rec.value = { id: uid(), started: Date.now(), points: [], length: 0, up: 0, paused: false, moving: 0 };
   persist();
 }
-export function pauseRec() { if (rec.value) { rec.value = { ...rec.value, paused: !rec.value.paused }; persist(); } }
+let resumed = false;
+export function pauseRec() { if (rec.value) { resumed = rec.value.paused; rec.value = { ...rec.value, paused: !rec.value.paused }; persist(); } }
 
 let ref: number | null = null;
 onFix((f: Fix) => {
   const r = rec.value;
   if (!r || r.paused || f.acc > 40) return;
   const last = r.points[r.points.length - 1];
+  const cut = resumed && !!last; // kde se člověk ocitl po pauze, na tom nezáleží
+  if (resumed) { resumed = false; ref = null; }
+  if (cut) { r.points.push({ c: [f.lon, f.lat, f.ele], t: f.time, cut }); if (f.ele !== null) ref = f.ele; rec.value = { ...r }; persist(); return; }
   const d = last ? distance(last.c[0], last.c[1], f.lon, f.lat) : 0, dt = last ? (f.time - last.t) / 1000 : 0;
   if (last && (d < Math.max(3, f.acc * 0.25) || dt <= 0 || d / dt > 90)) return; // stání a skoky GPS
   if (!last) ref = null;
@@ -32,6 +37,8 @@ onFix((f: Fix) => {
 });
 document.addEventListener('visibilitychange', persist);
 
+export const cuts = (r: Recording) => r.points.flatMap((p, i) => (p.cut && i ? [i] : []));
+
 export async function stopRec() {
   const r = rec.value;
   rec.value = null;
@@ -42,7 +49,7 @@ export async function stopRec() {
     if (ele.length === r.points.length && ele.every((e) => e !== null)) { r.points.forEach((p, i) => { p.c[2] = ele[i]; }); r.up = climb(ele as number[]).up; }
     const it = await addItem({
       kind: 'track', name: `${{ car: 'Jízda', bike: 'Kolo', run: 'Běh', foot: 'Procházka' }[mode.value]} ${new Date(r.started).toLocaleDateString('cs', { day: 'numeric', month: 'numeric' })}`,
-      mode: mode.value, coords: [r.points.map((p) => p.c)], times: r.points.map((p) => p.t), length: r.length, up: Math.round(r.up), duration: r.moving, created: r.started,
+      mode: mode.value, coords: splitAt(r.points.map((p) => p.c), cuts(r)).filter((s) => s.length), times: r.points.map((p) => p.t), length: r.length, up: Math.round(r.up), duration: r.moving, created: r.started,
     });
     itemId.value = it.id; panel.value = 'item'; // rovnou statistiky
     say('Záznam uložen');

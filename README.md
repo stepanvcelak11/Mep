@@ -60,7 +60,9 @@ S internetem stáhne předpověď a porovná ji s tím, kde na trase v kterou ch
 
 - **Stopař:** Menu → **Zaznamenat trasu**. Nahrává cestu, vzdálenost, čas v pohybu, tempo a převýšení. Po uložení ukáže výškový profil, rychlost po trase, jednotlivé kilometry a zastávky.
 - **Trasy na příště:** naplánovanou trasu uložíš hvězdičkou. Později ji upravíš, vybereš den a čas, uvidíš předpověď na ten den a připomínku si přidáš do kalendáře telefonu. Den předem se trasa ukáže na úvodní obrazovce.
-- **Statistiky:** součty za týden, měsíc, rok i celkem, zvlášť pro každý pohyb. K tomu rekordy včetně nejrychlejšího 1, 5 a 10 km v běhu.
+- **Domů a do práce:** podrž prst na mapě (nebo místo najdi) a zvol **Tady bydlím** nebo **Tady pracuju**. Pak jsou první v hledání.
+- **Trasa z GPX:** když z ní sejdeš, šipka ukáže směr zpátky a vzdálenost.
+- **Statistiky:** týdenní cíl v kilometrech a součty za týden, měsíc, rok i celkem, zvlášť pro každý pohyb. K tomu rekordy včetně nejrychlejšího 1, 5 a 10 km v běhu.
 - Staré záznamy z hodinek nebo z Mapy.com nahraješ jako GPX a započítají se taky.
 
 ## Vzhled

@@ -1,4 +1,4 @@
-import { climb, cumulative } from './geo';
+import { climb, distance } from './geo';
 
 type Coord = [number, number, number | null];
 export interface TrackStats {
@@ -12,15 +12,26 @@ export interface TrackStats {
   best: { length: number; time: number }[];
 }
 
+/** Indexy, kde po pauze začíná nový kus stopy. */
+export const segmentStarts = (segs: unknown[][]) => { const out: number[] = []; let n = 0; for (const s of segs) { if (n) out.push(n); n += s.length; } return out; };
+/** Rozdělí stopu zpátky na kusy. */
+export const splitAt = <T>(a: T[], starts: number[]): T[][] => [0, ...starts].map((s, i) => a.slice(s, starts[i] ?? a.length));
+/** Ujetá vzdálenost v každém bodě; přesun během pauzy se nepočítá. */
+export function trackDistance(coords: Coord[], starts: number[] = []): number[] {
+  const cut = new Set(starts), d = [0];
+  for (let i = 1; i < coords.length; i++) d.push(d[i - 1] + (cut.has(i) ? 0 : distance(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1])));
+  return d;
+}
+
 /** Statistiky z nahrané stopy. Stání se nezapočítává: záznam při něm nepřidává body, takže se pozná podle pomalého úseku. */
-export function trackStats(coords: Coord[], times: number[], split = 1000): TrackStats | null {
+export function trackStats(coords: Coord[], times: number[], split = 1000, starts: number[] = []): TrackStats | null {
   if (coords.length < 2 || times.length !== coords.length) return null;
-  const dist = cumulative(coords as unknown as number[][]), length = dist[dist.length - 1], n = coords.length;
+  const dist = trackDistance(coords, starts), cut = new Set(starts), length = dist[dist.length - 1], n = coords.length;
   const mov = [0];
   for (let i = 1; i < n; i++) {
     const d = dist[i] - dist[i - 1], dt = Math.max(0, (times[i] - times[i - 1]) / 1000);
     // Pauza je v úseku schovaná: chůzi odpovídá jen čas, za který se vzdálenost dala ujít.
-    mov.push(mov[i - 1] + (dt > 0 && d / dt < 0.4 ? Math.min(dt, d / 1.2) : dt));
+    mov.push(mov[i - 1] + (cut.has(i) ? 0 : dt > 0 && d / dt < 0.4 ? Math.min(dt, d / 1.2) : dt));
   }
   const total = (times[n - 1] - times[0]) / 1000, moving = mov[n - 1];
   if (!(length > 0) || !(moving > 0)) return null;

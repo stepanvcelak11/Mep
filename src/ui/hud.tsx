@@ -9,6 +9,8 @@ import * as S from '../app/state';
 import { Btn, Icon, TurnIcon } from './bits';
 import { WxChip } from './wx';
 
+const side = (b: number) => ['sever', 'severovýchod', 'východ', 'jihovýchod', 'jih', 'jihozápad', 'západ', 'severozápad'][Math.round((((b % 360) + 360) % 360) / 45) % 8];
+
 export function NavHud() {
   const n = S.nav.value;
   const s = S.settings.value;
@@ -24,7 +26,7 @@ export function NavHud() {
   const over = car && n.limit > 0 && kmh > n.limit + 3;
   const ride = n.plan.transit && n.next?.turn === 'alight' ? n.plan.transit.segments.find((x) => x.type === 'ride' && n.next!.text.includes(x.leg.stops[x.leg.stops.length - 1].name)) : null;
   const top = n.arrived ? <><TurnIcon t="arrive" /><div><strong>Jste v cíli</strong><span>{n.name}</span></div></>
-    : n.offRoute || n.off > 45 && n.along > 0 && !ride ? <><Icon n="refresh" size={44} /><div><strong>{offText(n.off)}</strong><span>{n.rerouting ? 'Počítám novou trasu…' : 'Vrať se na čáru'}</span></div></>
+    : n.offRoute || n.off > 45 && n.along > 0 && !ride ? <>{n.toward !== null && !n.rerouting ? <span class="turn" style={{ transform: `rotate(${n.toward - (f?.heading ?? S.view.value.bearing)}deg)` }}><Icon n="arrow" size={48} /></span> : <Icon n="refresh" size={44} />}<div><strong>{offText(n.off)}</strong><span>{n.rerouting ? 'Počítám novou trasu…' : n.toward !== null ? `Trasa je na ${side(n.toward)}` : 'Vrať se na čáru'}</span></div></>
       : n.next && <><TurnIcon t={n.next.turn} /><div><strong>{near(n.toNext)}</strong><span>{n.next.turn === 'arrive' ? 'Cíl' : [n.next.exit && `${n.next.exit}. výjezd`, n.next.street].filter(Boolean).join(' · ') || n.next.text}</span>{n.after && n.after.turn !== 'arrive' && n.after.at - n.next.at < (car ? 250 : 60) && <small>pak {n.after.text.toLowerCase()}</small>}</div></>;
   if (S.dim.value) {
     return (

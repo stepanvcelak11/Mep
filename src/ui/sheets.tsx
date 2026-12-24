@@ -7,7 +7,7 @@ import { KIND_LABEL, type SearchHit } from '../core/search';
 import { bboxArea, bboxAround, bboxContains, distance, inBBox } from '../core/geo';
 import { dayTime, hm, km, latLon, mb, mins, MODE } from '../app/format';
 import { call } from '../app/engine';
-import { backup, exportPlan, importFiles, patchItem, removePoint, savePlan, savePoint } from '../app/library';
+import { backup, exportPlan, importFiles, patchItem, removePoint, savePlan, savePoint, setRole } from '../app/library';
 import { startNav } from '../app/navigation';
 import { buildArea, downloadPack, removePack } from '../app/packs';
 import { clearPlan, findLoops, ME, planFrom, planTo, resolved, setStop } from '../app/planner';
@@ -21,6 +21,7 @@ import { LAYER_DEFS, type LayerKey } from '../map/layers';
 import { areaBox, areaHalf, fit, getMap, visibleCenter } from '../map/mapview';
 import { Btn, Elevation, Icon, Seg, Sheet, Slider, Switch } from './bits';
 
+const ROLES: ['home' | 'work', string][] = [['home', 'Domů'], ['work', 'Do práce']];
 const go = (p: S.Panel) => () => { S.panel.value = p; };
 const MODES: [Mode, string][] = [['foot', 'Chůze'], ['run', 'Běh'], ['bike', 'Kolo'], ['car', 'Auto']];
 export function ModeBar() {
@@ -59,8 +60,9 @@ export function Search() {
       <ul class="list">
         {target >= 0 && !q && <li><button type="button" onClick={() => { startGps(); setStop(target, ME); S.panel.value = 'plan'; }}><Icon n="locate" /><span>Moje poloha</span></button></li>}
         {target >= 0 && !q && <li><button type="button" onClick={() => { S.panel.value = 'plan'; pickOnMap.value = target; S.say('Klepni na místo v mapě'); }}><Icon n="pin" /><span>Vybrat na mapě</span></button></li>}
-        {saved.slice(0, 5).map((p) => <li key={p.id}><button type="button" onClick={() => choose(p)}><Icon n="star" /><span>{p.name}<small>Uložený bod</small></span></button></li>)}
-        {(q.trim().length < 2 ? S.recent.value : hits).map((h) => <li key={`${h.name}${h.lon}`}><button type="button" onClick={() => choose(h, h)}><Icon n={ICON[h.kind] ?? 'pin'} /><span>{h.name}<small>{[KIND_LABEL[h.kind], h.context !== h.name && h.context].filter(Boolean).join(', ')}</small></span>{h.dist !== undefined && <em>{km(h.dist)}</em>}</button></li>)}
+        {!q && ROLES.map(([r, t]) => { const p = S.points.value.find((x) => x.role === r); return p ? <li key={r}><button type="button" onClick={() => choose(p)}><Icon n={r} /><span>{t}</span>{S.gps.value && <em>{km(distance(S.gps.value.lon, S.gps.value.lat, p.lon, p.lat))}</em>}</button></li> : null; })}
+        {saved.filter((p) => q || !p.role).slice(0, 5).map((p) => <li key={p.id}><button type="button" onClick={() => choose(p)}><Icon n="star" /><span>{p.name}<small>Uložený bod</small></span></button></li>)}
+        {(q.trim().length < 2 ? S.recent.value : hits).map((h) => <li key={`${h.name}${h.lon}`}><button type="button" onClick={() => choose(h, h)}><Icon n={ICON[h.kind] ?? 'pin'} /><span>{h.name}<small>{[KIND_LABEL[h.kind], h.context !== h.name && h.context].filter(Boolean).join(', ')}</small></span>{h.dist !== undefined && <em>{km(q.trim().length < 2 ? distance(...S.nearHere(), h.lon, h.lat) : h.dist)}</em>}</button></li>)}
       </ul>
       {q.trim().length > 1 && !hits.length && !busy && !saved.length && (noMaps
         ? <div class="empty"><p>Hledá se v mapách uložených v telefonu a zatím tu žádná není.</p><Btn class="primary" icon="download" onClick={go('maps')}>Stáhnout mapu</Btn></div>
@@ -91,6 +93,7 @@ export function PointSheet() {
       <div class="row">
         {saved ? <Btn icon="trash" onClick={() => void removePoint(saved.id)}>Odebrat z uložených</Btn>
           : <Btn icon="star" onClick={() => { const n = prompt('Název bodu', title); if (n?.trim()) void savePoint({ name: n.trim(), lon: p.lon, lat: p.lat }).then(() => S.say('Bod uložen')); }}>Uložit</Btn>}
+        {ROLES.map(([r]) => !S.points.value.some((x) => x.role === r) && <Btn icon={r} onClick={() => void setRole(r, p).then(() => S.say(r === 'home' ? 'Domov uložen. Najdeš ho v hledání.' : 'Práce uložena. Najdeš ji v hledání.'))}>{r === 'home' ? 'Tady bydlím' : 'Tady pracuju'}</Btn>)}
         <Btn icon="share" onClick={() => void share()}>Sdílet</Btn>
         {me && S.settings.value.precise && distance(me.lon, me.lat, p.lon, p.lat) < 60 && <Btn icon="locate" onClick={() => { if (standHere(p.lon, p.lat)) { S.panel.value = 'none'; S.say('Poloha opravena. Platí 10 minut nebo 100 metrů.'); } else S.say('Oprava nejde, GPS je teď příliš nepřesná.'); }}>Tady stojím</Btn>}
       </div>
@@ -251,7 +254,7 @@ export function LibrarySheet() {
             <button type="button" class="ghost" aria-pressed={i.visible} aria-label={i.visible ? 'Skrýt na mapě' : 'Ukázat na mapě'} onClick={() => { void patchItem(i.id, { visible: !i.visible }); if (!i.visible) fit(i.coords.flat() as never); }}><Icon n="eye" size={20} /></button>
           </li>
         ))}
-        {tab === 'other' && pts.map((p) => <li key={p.id}><button type="button" onClick={() => { S.picked.value = { lon: p.lon, lat: p.lat, label: p.name }; S.panel.value = 'point'; S.follow.value = 'free'; getMap().flyTo({ center: [p.lon, p.lat], zoom: 15 }); }}><Icon n="pin" /><span>{p.name}<small>{latLon(p.lat, p.lon)}</small></span></button></li>)}
+        {tab === 'other' && pts.map((p) => <li key={p.id}><button type="button" onClick={() => { S.picked.value = { lon: p.lon, lat: p.lat, label: p.name }; S.panel.value = 'point'; S.follow.value = 'free'; getMap().flyTo({ center: [p.lon, p.lat], zoom: 15 }); }}><Icon n={p.role ?? 'pin'} /><span>{p.name}<small>{latLon(p.lat, p.lon)}</small></span></button></li>)}
       </ul>
     </Sheet>
   );
