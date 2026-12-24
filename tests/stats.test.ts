@@ -42,3 +42,11 @@ describe('statistiky', () => {
     expect(e).toContain('DTSTART:20260601T070000Z\r\nDTEND:20260601T090000Z'); expect(e).toContain('SUMMARY:Děvín\\, okruh\\; test'); expect(e).toContain('TRIGGER:-PT1H');
   });
 });
+
+it('oblast stažená po dílech nemá zdvojené prvky', async () => {
+  const { overpassReader } = await import('../src/core/osm'), { splitBBox } = await import('../src/core/geo');
+  const n = (id: number) => ({ type: 'node' as const, id, lat: 49, lon: 16 + id / 1000, tags: { amenity: 'bench' } }), w = { type: 'way' as const, id: 9, nodes: [1, 2], tags: { highway: 'path' } };
+  const r = overpassReader(); r.add({ elements: [n(1), n(2), w] }); r.add({ elements: [n(2), n(3), w] });
+  expect(r.data.nodes).toHaveLength(3); expect(r.data.ways).toHaveLength(1); expect(r.data.line(r.data.ways[0])).toHaveLength(2);
+  expect(splitBBox([0, 0, 4, 2], 2)).toEqual([[0, 0, 2, 1], [2, 0, 4, 1], [0, 1, 2, 2], [2, 1, 4, 2]]);
+});

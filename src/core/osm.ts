@@ -71,11 +71,16 @@ interface OverpassElement {
 }
 
 /** Načte odpověď Overpass API (`[out:json]`). */
-export function fromOverpass(json: { elements: OverpassElement[]; remark?: string }): OsmData {
+export const fromOverpass = (json: { elements: OverpassElement[]; remark?: string }) => overpassReader().add(json);
+
+/** Skládá víc odpovědí do jedněch dat; prvky na hranici dílů se nezdvojí. */
+export function overpassReader() {
+  const d = new OsmData(), seen = { node: new Set<number>(), way: new Set<number>(), relation: new Set<number>() };
+  return { data: d, add: (json: { elements: OverpassElement[]; remark?: string }) => readInto(d, seen, json) };
+}
+function readInto(d: OsmData, seen: Record<'node' | 'way' | 'relation', Set<number>>, json: { elements: OverpassElement[]; remark?: string }): OsmData {
   if (json.remark && /error|timed out|out of memory/i.test(json.remark)) throw new Error('Server OSM nestihl odpovědět. Zkus menší oblast.');
-  const d = new OsmData();
   // Overpass může tentýž prvek vrátit vícekrát (víc příkazů `out`).
-  const seen = { node: new Set<number>(), way: new Set<number>(), relation: new Set<number>() };
   for (const e of json.elements) {
     if (seen[e.type].has(e.id)) continue;
     seen[e.type].add(e.id);

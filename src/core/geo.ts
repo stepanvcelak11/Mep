@@ -109,3 +109,9 @@ export function climb(eles: ArrayLike<number>, threshold = 3): { up: number; dow
   }
   return { up, down };
 }
+
+/** Rozdělí obdélník na n × n dílů. */
+export function splitBBox(b: BBox, n: number): BBox[] {
+  const w = (b[2] - b[0]) / n, h = (b[3] - b[1]) / n;
+  return Array.from({ length: n * n }, (_, i) => { const x = i % n, y = Math.floor(i / n); return [b[0] + x * w, b[1] + y * h, b[0] + (x + 1) * w, b[1] + (y + 1) * h]; });
+}

@@ -26,7 +26,7 @@ V aplikaci otevři **Menu → Offline mapy a jízdní řády**. Možnosti jsou t
 
 | Co | K čemu |
 |---|---|
-| **Stáhnout okolí** | Kdekoli v Evropě. Vybereš čtverec 8, 15 nebo 25 km a telefon si mapu vyrobí sám z OpenStreetMap. |
+| **Stáhnout okolí** | Kdekoli v Evropě. Vybereš čtverec 8, 15 nebo 25 km a telefon si mapu vyrobí sám z OpenStreetMap. U města počítej s 50 a více MB dat, radši na Wi-Fi. |
 | **Připravené oblasti** | Větší celky vyrobené předem: Česko pro auto, města, hory, hlavní silnice Evropy, MHD Brno a Praha. |
 | **Ze souboru** | Mapa `.mep` od kamaráda, nebo jízdní řády jakéhokoli města jako GTFS `.zip`. |
 

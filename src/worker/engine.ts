@@ -2,8 +2,8 @@
 import { buildPack } from '../core/builder';
 import { type PackHeader, Pack } from '../core/container';
 import { Dem } from '../core/dem';
-import { type BBox, bboxArea, distance, inBBox, type LonLat } from '../core/geo';
-import { fromOverpass } from '../core/osm';
+import { type BBox, bboxArea, distance, inBBox, type LonLat, splitBBox } from '../core/geo';
+import { overpassReader } from '../core/osm';
 import { combine, joinRoutes, type Plan, type Segment } from '../core/plan';
 import { Graph, type Mode } from '../core/routing/graph';
 import type { RouteOptions } from '../core/routing/profiles';
@@ -121,8 +121,16 @@ const api = {
   /** Vyrobí oblast přímo v telefonu z živých dat OpenStreetMap. */
   async buildArea(a: { name: string; bbox: BBox }, say: Progress) {
     say('Čekám na data OSM', null);
-    const json = await fetchOverpass(a.bbox, (n) => say(`Stahuji OSM (${(n / 1e6).toFixed(0)} MB)`, null), (sec) => say(`Server je přetížený, zkusím to znovu za ${sec} s`, null));
-    const osm = fromOverpass(json as never);
+    // Město 8 × 8 km má přes 50 MB. Větší oblast po čtvrtinách, ať se odpověď vejde do paměti telefonu.
+    const parts = splitBBox(a.bbox, bboxArea(a.bbox) > 0.012 ? 2 : 1), reader = overpassReader();
+    let done = 0;
+    for (const [i, b] of parts.entries()) {
+      const label = parts.length > 1 ? `Stahuji OSM ${i + 1}/${parts.length}` : 'Stahuji OSM';
+      let size = 0;
+      const json = await fetchOverpass(b, (n) => { size = n; say(`${label} (${((done + n) / 1e6).toFixed(0)} MB)`, null); }, (sec) => say(`Server je přetížený, zkusím to znovu za ${sec} s`, null));
+      done += size; reader.add(json as never);
+    }
+    const osm = reader.data;
     const id = `moje-${slug(a.name)}`;
     const data = await buildPack(osm, { id, name: a.name, bbox: a.bbox, detail: 'full', fetchTerrarium, onProgress: say });
     await savePack(id, new Blob([data]));
