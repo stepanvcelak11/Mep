@@ -5,7 +5,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { type BBox, bboxAround, boundsOf, destination } from '../core/geo';
 import { readable } from '../core/color';
 import { compass } from '../app/gps';
-import { accent, dim, follow, gps, items, job, layers, mode, nav, packs, panel, picked, plan, planIndex, plans, points, puckColor, rec, settings, stops, theme, view } from '../app/state';
+import { accent, dim, follow, gps, itemId, items, job, layers, mode, nav, packs, panel, picked, plan, planIndex, plans, points, puckColor, rec, settings, stops, theme, view } from '../app/state';
 import { setStop } from '../app/planner';
 import { addIcons, GLYPH } from './icons';
 import { puckSvg } from './puck';
@@ -141,7 +141,7 @@ function bindData() {
   effect(() => { const ps = plans.value; if (ps.length && !nav.peek()) fit(ps.flatMap((p) => p.route.coords)); });
   effect(() => {
     push('items', fc([
-      ...items.value.filter((i) => i.visible).flatMap((i) => (i.geojson ? i.geojson.features.map((f) => ({ ...f, properties: { ...f.properties, color: i.color } })) : i.coords.map((c) => line(c.map((p) => [p[0], p[1]]), { color: i.color })))),
+      ...items.value.filter((i) => i.visible || (panel.value === 'item' && itemId.value === i.id)).flatMap((i) => (i.geojson ? i.geojson.features.map((f) => ({ ...f, properties: { ...f.properties, color: i.color } })) : i.coords.map((c) => line(c.map((p) => [p[0], p[1]]), { color: i.color })))),
       ...points.value.map((p): Feature => ({ type: 'Feature', properties: { name: p.name, color: '#8b2f9b' }, geometry: { type: 'Point', coordinates: [p.lon, p.lat] } })),
     ]));
   });

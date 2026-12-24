@@ -1,5 +1,6 @@
 import { computed, effect, signal } from '@preact/signals';
 import { type Cell, cellsFor, headline, outlook, type Outlook, parseForecast, requestUrl, type Spot, spotsOf } from '../core/weather';
+import type { Plan } from '../core/plan';
 import { departAt, gps, nav, online, plan, planBusy, rec, say, settings } from './state';
 import { speak } from './voice';
 import { hm } from './format';
@@ -21,7 +22,7 @@ async function ensure(spots: Spot[]) {
     // Odchází jen střed čtverce ~5 km, ne přesná poloha ani trasa.
     const r = await fetch(requestUrl(want), { signal: AbortSignal.timeout(12000), credentials: 'omit', referrerPolicy: 'no-referrer' });
     if (!r.ok) throw new Error(String(r.status));
-    const next = Object.fromEntries(Object.entries({ ...cells.peek(), ...parseForecast(await r.json(), want, Date.now()) }).filter(([, c]) => Date.now() - c.fetched < KEEP).sort((a, b) => b[1].fetched - a[1].fetched).slice(0, 40));
+    const next = Object.fromEntries(Object.entries({ ...cells.peek(), ...parseForecast(await r.json(), want, Date.now()) }).filter(([, c]) => Date.now() - c.fetched < KEEP).sort((a, b) => b[1].fetched - a[1].fetched).slice(0, 24));
     cells.value = next;
     try { localStorage.setItem('mep-wx', JSON.stringify(next)); } catch { /* plné úložiště: počasí zůstane jen v paměti */ }
   } catch { failedAt = Date.now(); } finally { wxBusy.value = false; }
@@ -35,6 +36,11 @@ export const planWx = computed<{ o: Outlook; start: number } | null>(() => {
   const s = planSpots.value, o = s && outlook(s, Object.values(cells.value), !plan.value?.transit);
   return s && o ? { o, start: s[0].t } : null;
 });
+/** Uložená trasa s termínem, otevřená v detailu. */
+export const trip = signal<{ plan: Plan; at: number } | null>(null);
+const tripSpots = computed(() => (trip.value && on() ? spotsOf(trip.value.plan, trip.value.at) : null));
+export const tripWx = computed(() => { const s = tripSpots.value, o = s && outlook(s, Object.values(cells.value)); return s && o ? { o, start: s[0].t } : null; });
+effect(() => { const s = tripSpots.value; void online.value; if (s && s[0].t > Date.now() - 3600000 && s[0].t < Date.now() + 7 * 86400000) void ensure(s); });
 effect(() => { const s = planSpots.value; if (s && !planBusy.value && !nav.value) { void online.value; void ensure(s); } });
 
 /* Cestou: každých pár minut znovu, ozve se jen kvůli něčemu novému. */

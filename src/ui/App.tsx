@@ -7,9 +7,10 @@ import { updateReady } from '../app/update';
 import { Icon, Btn } from './bits';
 import { NavHud, RecBar } from './hud';
 import { LookSheet } from './look';
+import { ItemSheet, NextTrip, StatsSheet } from './trips';
 import { LayersSheet, LibrarySheet, LoopSheet, MapsSheet, MenuSheet, ModeBar, pickOnMap, PlanSheet, PointSheet, Search, SettingsSheet } from './sheets';
 
-const SHEETS = { none: null, search: Search, point: PointSheet, plan: PlanSheet, loop: LoopSheet, menu: MenuSheet, library: LibrarySheet, maps: MapsSheet, settings: SettingsSheet, layers: LayersSheet, look: LookSheet };
+const SHEETS = { none: null, search: Search, point: PointSheet, plan: PlanSheet, loop: LoopSheet, menu: MenuSheet, library: LibrarySheet, maps: MapsSheet, settings: SettingsSheet, layers: LayersSheet, look: LookSheet, item: ItemSheet, stats: StatsSheet };
 
 function onTap(lon: number, lat: number, name: string, hold: boolean) {
   if (S.nav.value) return;
@@ -37,6 +38,7 @@ export function App() {
       {n ? <NavHud /> : Panel ? <Panel /> : (
         <div class="dock">
           {noMap && panel === 'none' && <div class="welcome"><div><strong>Nejdřív stáhni mapu</strong><span>Potom pojede hledání i navigace bez internetu.</span></div><Btn class="primary" onClick={() => { startGps(); S.follow.value = 'center'; S.panel.value = 'maps'; }}>Vybrat oblast</Btn></div>}
+          <NextTrip />
           <div class="ask">
             <button type="button" class="field" onClick={() => { S.searchFor.value = -1; S.panel.value = 'search'; }}><Icon n="search" />Kam to bude?</button>
             <button type="button" class="ghost" aria-label="Trasa" onClick={() => { startGps(); planToNothing(); }}><Icon n="route" /></button>

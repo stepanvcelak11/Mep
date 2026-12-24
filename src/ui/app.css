@@ -180,3 +180,20 @@ body:has(.recbar) .jobchip { top: calc(var(--t) + 66px); }
 @media (max-height: 480px) and (orientation: landscape) { .sheet { max-height: 88dvh; width: 400px; right: auto; } .cue { width: 46%; right: auto; } .dash { width: 46%; right: auto; } .dash .nums b { font-size: 20px; } .fabs { top: calc(var(--t) + 10px) !important; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 .wxchip { display: inline-flex; align-items: center; gap: 8px; }
+
+/* Statistiky a plány */
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px 10px; margin: 14px 0 4px; }
+.tiles dt { font-size: 13.5px; color: var(--soft); } .tiles dd { margin: 0; font-size: 18px; font-weight: 650; }
+.period { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; min-height: 46px; } .period strong { flex: 1; text-align: center; } .period strong::first-letter { text-transform: uppercase; }
+.period .next { rotate: 180deg; } .period .next:disabled { opacity: .25; }
+.hero { font-size: 38px; line-height: 1.1; font-weight: 750; text-align: center; font-variant-numeric: proportional-nums; }
+.bars { display: flex; gap: 2px; height: 150px; margin-top: 12px; }
+.bars button { flex: 1; min-width: 0; padding: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.bars i { width: min(100%, 24px); background: var(--link); border-radius: 4px 4px 0 0; flex: none; } .bars:has([aria-pressed=true]) button:not([aria-pressed=true]) i { opacity: .4; }
+.bars small { height: 21px; border-top: 1px solid var(--line); width: calc(100% + 2px); text-align: center; font-size: 12.5px; line-height: 21px; overflow: visible; white-space: nowrap; }
+.list b { font-weight: 650; }
+.ele .avg { stroke: var(--soft); stroke-width: 1; stroke-dasharray: 4 4; }
+.splits { margin-top: 14px; } .splits summary { font-weight: 600; min-height: 44px; line-height: 44px; cursor: pointer; }
+.splits table { width: 100%; border-collapse: collapse; font-size: 15px; } .splits :is(td, th) { text-align: right; padding: 7px 0; border-bottom: 1px solid var(--line); font-weight: 450; } .splits th { color: var(--soft); font-size: 13.5px; } .splits :is(td, th):first-child { text-align: left; }
+.nexttrip { display: flex; width: 100%; gap: 12px; align-items: center; text-align: left; padding: 6px 10px 12px; color: var(--ink); }
+.nexttrip svg { color: var(--link); } .nexttrip span { flex: 1; } .nexttrip b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

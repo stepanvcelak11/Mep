@@ -51,7 +51,7 @@ export const theme = computed<ThemeName>(() => {
   return !s || (clock.value > s.rise && clock.value < s.set) ? 'day' : 'night';
 });
 
-export type Panel = 'none' | 'search' | 'point' | 'plan' | 'loop' | 'menu' | 'library' | 'maps' | 'settings' | 'layers' | 'look';
+export type Panel = 'none' | 'search' | 'point' | 'plan' | 'loop' | 'menu' | 'library' | 'maps' | 'settings' | 'layers' | 'look' | 'item' | 'stats';
 export const panel = signal<Panel>('none');
 export const toast = signal<string | null>(null);
 let toastTimer = 0;
@@ -84,9 +84,12 @@ export interface RecPoint { c: [number, number, number | null]; t: number }
 export interface Recording { id: string; started: number; points: RecPoint[]; length: number; up: number; paused: boolean; moving: number }
 export const rec = signal<Recording | null>(null);
 
-export interface Item { id: string; kind: 'track' | 'route' | 'overlay'; name: string; created: number; visible: boolean; color: string; mode: Mode; coords: [number, number, number | null][][]; times?: number[]; length: number; up: number; duration?: number; geojson?: GeoJSON.FeatureCollection }
+export interface Item { id: string; kind: 'track' | 'route' | 'overlay'; name: string; created: number; visible: boolean; color: string; mode: Mode; coords: [number, number, number | null][][]; times?: number[]; plannedAt?: number; via?: Place[]; length: number; up: number; duration?: number; geojson?: GeoJSON.FeatureCollection }
 export interface SavedPoint { id: string; name: string; lon: number; lat: number }
 export const items = signal<Item[]>([]);
+/** Položka otevřená v detailu. */
+export const itemId = signal<string | null>(null);
+export const libTab = signal<'route' | 'track' | 'other'>('route');
 export const points = signal<SavedPoint[]>([]);
 
 export interface CatalogEntry { id: string; name: string; group: string; url: string; size: number; created: string; bbox: BBox; kind: 'map' | 'transit'; detail?: string; valid?: [string, string] }

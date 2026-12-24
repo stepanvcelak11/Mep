@@ -11,7 +11,8 @@
     "pack": "tsx tools/build-pack.ts",
     "transit": "tsx tools/build-transit.ts",
     "catalog": "tsx tools/build-catalog.ts",
-    "base": "tsx tools/build-base.ts"
+    "base": "tsx tools/build-base.ts",
+    "live": "tsx tools/check-live.ts"
   },
   "dependencies": {
     "@mapbox/vector-tile": "^3.0.0",

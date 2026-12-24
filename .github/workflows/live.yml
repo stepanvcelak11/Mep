@@ -1,0 +1,23 @@
+name: Kontrola zdrojů
+
+# Ověří, že cizí služby pořád odpovídají tak, jak je aplikace čeká.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '43 4 * * 3'
+  push:
+    paths: [tools/check-live.ts, src/worker/overpass.ts, src/core/weather.ts, .github/workflows/live.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run live

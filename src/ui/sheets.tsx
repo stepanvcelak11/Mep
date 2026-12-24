@@ -7,11 +7,12 @@ import { KIND_LABEL, type SearchHit } from '../core/search';
 import { bboxArea, bboxAround, bboxContains, distance, inBBox } from '../core/geo';
 import { dayTime, hm, km, latLon, mb, mins, MODE } from '../app/format';
 import { call } from '../app/engine';
-import { backup, exportItem, exportPlan, importFiles, itemToPlan, patchItem, removeItem, removePoint, savePlan, savePoint } from '../app/library';
+import { backup, exportPlan, importFiles, patchItem, removePoint, savePlan, savePoint } from '../app/library';
 import { startNav } from '../app/navigation';
 import { buildArea, downloadPack, removePack } from '../app/packs';
 import { clearPlan, findLoops, ME, planFrom, planTo, resolved, setStop } from '../app/planner';
 import { clearStand, corrected, standHere, startGps } from '../app/gps';
+import { openItem, whenText } from './trips';
 import { WxNote } from './wx';
 import { startRec, stopRec } from '../app/recorder';
 import * as S from '../app/state';
@@ -125,7 +126,12 @@ function PlanActions({ name }: { name: string }) {
   const p = S.plan.value;
   if (!p) return null;
   const start = () => startNav(p, name, (resolved() ?? []).slice(1, -1));
-  return <><Btn icon="arrow" class="primary" onClick={start}>{MODE[p.route.mode].go}</Btn><Btn icon="star" aria-label="Uložit trasu" onClick={() => void savePlan(p, name).then(() => S.say('Trasa uložena do Moje trasy'))} /><Btn icon="share" onClick={() => void exportPlan(p, name)}>GPX</Btn></>;
+  const save = async () => {
+    const pts = resolved(), via = S.panel.value === 'plan' && pts ? S.stops.value.map((s, i) => ({ lon: pts[i][0], lat: pts[i][1], label: s!.me ? 'Start' : s!.label })) : undefined;
+    const it = await savePlan(p, name.replace(/^Moje poloha – /, ''), via, S.departAt.value ?? undefined);
+    S.libTab.value = 'route'; S.itemId.value = it.id; S.panel.value = 'item'; S.say('Uloženo do Moje trasy');
+  };
+  return <><Btn icon="arrow" class="primary" onClick={start}>{MODE[p.route.mode].go}</Btn><Btn icon="star" aria-label="Uložit trasu" onClick={() => void save()} /><Btn icon="share" onClick={() => void exportPlan(p, name)}>GPX</Btn></>;
 }
 
 export function PlanSheet() {
@@ -215,8 +221,9 @@ export function MenuSheet() {
       <ul class="list">
         {item('route', 'Naplánovat trasu', 'Body po cestě, výškový profil, GPX', () => { S.stops.value = [ME, null]; startGps(); S.panel.value = 'plan'; })}
         {item('loop', 'Okruh na míru', 'Pro běh, procházku i kolo', go('loop'))}
-        {r ? item('stop', 'Ukončit záznam', 'Uloží se do Moje trasy', () => { void stopRec(); S.panel.value = 'none'; }) : item('rec', 'Zaznamenat trasu', 'Vzdálenost, čas, tempo a export', () => { startRec(); S.panel.value = 'none'; })}
-        {item('star', 'Moje trasy a body', `Tras: ${S.items.value.length}, bodů: ${S.points.value.length}`, go('library'))}
+        {r ? item('stop', 'Ukončit záznam', 'Uloží se do Moje trasy', () => { void stopRec(); S.panel.value = 'none'; }) : item('rec', 'Zaznamenat trasu', 'Stopař: kudy, jak daleko a jak rychle jdeš', () => { startRec(); S.panel.value = 'none'; })}
+        {item('star', 'Moje trasy', 'Plány na příště, nahrané cesty, body', go('library'))}
+        {item('chart', 'Statistiky', 'Kilometry, čas, převýšení a rekordy', go('stats'))}
         {item('download', 'Offline mapy a jízdní řády', S.packs.value.length ? `Staženo: ${mb(S.packs.value.reduce((s, p) => s + p.size, 0))}` : 'Zatím nic staženého', go('maps'))}
         {item('upload', 'Nahrát soubor', 'GPX, GeoJSON, mapa .mep, GTFS .zip', () => { S.panel.value = 'none'; pickFiles(); })}
         {item('eye', 'Vzhled', 'Barvy, tvary a ukazatel polohy', go('look'))}
@@ -227,27 +234,24 @@ export function MenuSheet() {
 }
 
 export function LibrarySheet() {
-  const [open, setOpen] = useState<string | null>(null);
-  const its = S.items.value, pts = S.points.value;
+  const its = S.items.value, pts = S.points.value, tab = S.libTab.value, now = S.clock.value;
+  const other = its.filter((i) => i.kind === 'overlay'), soon = (i: S.Item) => (i.plannedAt && i.plannedAt > now - 7200000 ? i.plannedAt : Infinity);
+  const list = tab === 'other' ? other : its.filter((i) => i.kind === tab).sort((x, y) => (soon(x) === soon(y) ? y.created - x.created : soon(x) - soon(y)));
+  const empty = { route: 'Tady budou trasy na příště. Naplánuj si trasu a ulož ji hvězdičkou, nebo nahraj GPX.', track: 'Tady budou nahrané cesty se statistikami. Zapni záznam a vyraz.', other: 'Tady budou uložené body a vlastní vrstvy.' }[tab];
   return (
-    <Sheet title="Moje trasy a body" back={go('menu')} foot={<><Btn icon="upload" onClick={pickFiles}>Nahrát</Btn>{(its.length || pts.length) ? <Btn icon="share" onClick={() => void backup()}>Záloha</Btn> : null}</>}>
-      {!its.length && !pts.length && <div class="empty"><p>Tady budou tvoje záznamy, uložené trasy, body a vlastní vrstvy. Začni záznamem, nebo nahraj GPX.</p></div>}
+    <Sheet title="Moje trasy" back={go('menu')} foot={<><Btn icon="upload" onClick={pickFiles}>Nahrát</Btn>{(its.length || pts.length) ? <Btn icon="share" aria-label="Záloha" onClick={() => void backup()} /> : null}{tab === 'track' && list.length > 0 && <Btn icon="chart" onClick={go('stats')}>Statistiky</Btn>}</>}>
+      <Seg label="Co ukázat" value={tab} options={[['route', 'Na příště'], ['track', 'Nahrané'], ['other', 'Body a vrstvy']]} set={(v) => { S.libTab.value = v; }} />
+      {!list.length && (tab !== 'other' || !pts.length) && <div class="empty"><p>{empty}</p>{tab === 'route' && <Btn icon="route" onClick={() => { S.stops.value = [ME, null]; startGps(); S.panel.value = 'plan'; }}>Naplánovat trasu</Btn>}</div>}
       <ul class="list">
-        {its.map((i) => (
-          <li key={i.id} class={open === i.id ? 'open' : ''}>
-            <button type="button" aria-expanded={open === i.id} onClick={() => setOpen(open === i.id ? null : i.id)}>
-              <Icon n={i.kind === 'overlay' ? 'layers' : i.mode} /><span>{i.name}<small>{[km(i.length), i.duration ? mins(i.duration) : '', i.up ? `↗ ${i.up} m` : ''].filter(Boolean).join(' · ')}</small></span>
+        {list.map((i) => (
+          <li key={i.id}>
+            <button type="button" onClick={() => openItem(i.id)}>
+              <Icon n={i.kind === 'overlay' ? 'layers' : i.mode} /><span>{i.name}<small>{[soon(i) < Infinity ? whenText(i.plannedAt!, now) : '', km(i.length), i.duration ? mins(i.duration) : '', i.up ? `↗ ${i.up} m` : ''].filter(Boolean).join(' · ')}</small></span>
             </button>
             <button type="button" class="ghost" aria-pressed={i.visible} aria-label={i.visible ? 'Skrýt na mapě' : 'Ukázat na mapě'} onClick={() => { void patchItem(i.id, { visible: !i.visible }); if (!i.visible) fit(i.coords.flat() as never); }}><Icon n="eye" size={20} /></button>
-            {open === i.id && <div class="row">
-              {i.kind !== 'overlay' && <><Btn icon="arrow" class="primary" onClick={() => void itemToPlan(i).then((p) => startNav(p, i.name))}>Vést</Btn><Btn onClick={() => void itemToPlan(i, true).then((p) => startNav(p, i.name))}>Opačně</Btn></>}
-              <Btn icon="share" onClick={() => void exportItem(i)}>{i.geojson ? 'GeoJSON' : 'GPX'}</Btn>
-              <Btn onClick={() => { const n = prompt('Název', i.name); if (n?.trim()) void patchItem(i.id, { name: n.trim() }); }}>Přejmenovat</Btn>
-              <Btn icon="trash" aria-label="Smazat" onClick={() => { if (confirm(`Smazat „${i.name}“?`)) void removeItem(i.id); }} />
-            </div>}
           </li>
         ))}
-        {pts.map((p) => <li key={p.id}><button type="button" onClick={() => { S.picked.value = { lon: p.lon, lat: p.lat, label: p.name }; S.panel.value = 'point'; S.follow.value = 'free'; getMap().flyTo({ center: [p.lon, p.lat], zoom: 15 }); }}><Icon n="pin" /><span>{p.name}<small>{latLon(p.lat, p.lon)}</small></span></button></li>)}
+        {tab === 'other' && pts.map((p) => <li key={p.id}><button type="button" onClick={() => { S.picked.value = { lon: p.lon, lat: p.lat, label: p.name }; S.panel.value = 'point'; S.follow.value = 'free'; getMap().flyTo({ center: [p.lon, p.lat], zoom: 15 }); }}><Icon n="pin" /><span>{p.name}<small>{latLon(p.lat, p.lon)}</small></span></button></li>)}
       </ul>
     </Sheet>
   );

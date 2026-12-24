@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { calendarEvent, summarize, trackStats } from '../src/core/stats';
+
+const LAT = 49.2, K = 111320 * Math.cos((LAT * Math.PI) / 180) * 1.0011;
+/** Stopa po 5 s zadanou rychlostí; druhý prvek = pauza v sekundách po bodu. */
+function track(parts: { v: number; s: number; pause?: number; climb?: number }[]) {
+  const c: [number, number, number][] = [[16.6, LAT, 200]], t = [1e12];
+  for (const p of parts) {
+    for (let i = 0; i < p.s / 5; i++) { const l = c[c.length - 1]; c.push([l[0] + (p.v * 5) / K, LAT, l[2] + ((p.climb ?? 0) * 5) / p.s]); t.push(t[t.length - 1] + 5000); }
+    if (p.pause) { const l = c[c.length - 1]; c.push([l[0] + 4 / K, LAT, l[2]]); t.push(t[t.length - 1] + p.pause * 1000); }
+  }
+  return { c, t };
+}
+describe('statistiky', () => {
+  it('běh s pauzou: vzdálenost, čas v pohybu, tempo, kilometry, nejrychlejší kilometr', () => {
+    const { c, t } = track([{ v: 3, s: 600, pause: 300, climb: 50 }, { v: 4, s: 600, climb: -20 }]), s = trackStats(c, t)!;
+    expect(s.length).toBeGreaterThan(4170); expect(s.length).toBeLessThan(4240);
+    expect(s.total).toBe(1500); expect(s.moving).toBeGreaterThan(1198); expect(s.moving).toBeLessThan(1206); expect(s.paused).toBeGreaterThan(290);
+    expect(s.avg).toBeCloseTo(3.5, 1); expect(s.max).toBeCloseTo(4, 1);
+    expect(s.splits).toHaveLength(5); expect(s.splits[0].time).toBeCloseTo(333, -1); expect(s.splits[3].time).toBeCloseTo(250, -1);
+    expect(s.splits.reduce((a, x) => a + x.time, 0)).toBeCloseTo(s.moving, 3);
+    expect(s.best).toHaveLength(1); expect(s.best[0].time).toBeCloseTo(250, -1);
+    expect(s.up).toBeGreaterThan(46); expect(s.up).toBeLessThan(51); expect(s.hi).toBeCloseTo(250, 0);
+    expect(Math.max(...s.speeds)).toBeLessThan(4.3);
+  });
+  it('prázdná, krátká nebo rozbitá stopa nespadne', () => {
+    expect(trackStats([], [])).toBeNull(); expect(trackStats([[1, 2, null]], [1])).toBeNull();
+    expect(trackStats([[1, 2, null], [1, 2, null]], [1, 1])).toBeNull(); expect(trackStats([[1, 2, null], [1.1, 2, null]], [1])).toBeNull();
+  });
+  it('souhrny po týdnu, měsíci a roce sedí na místní dny', () => {
+    const now = new Date(2026, 11, 24, 15).getTime(), at = (m: number, d: number, h = 12) => ({ created: new Date(2026, m, d, h).getTime(), length: 1000, up: 10, duration: 600 });
+    const l = [at(11, 21, 0), at(11, 24), at(11, 24), at(11, 20, 23), at(5, 1), { ...at(0, 1), created: new Date(2025, 11, 31, 23, 59).getTime() }];
+    const w = summarize(l, 'week', now); expect(w.count).toBe(3); expect(w.bars.map((b) => b.count)).toEqual([1, 0, 0, 2, 0, 0, 0]);
+    expect(summarize(l, 'week', now, 1).bars[6].count).toBe(1);
+    const m = summarize(l, 'month', now); expect(m.count).toBe(4); expect(m.bars).toHaveLength(31);
+    const y = summarize(l, 'year', now); expect(y.count).toBe(5); expect(y.bars[11].length).toBe(4000);
+    const a = summarize(l, 'all', now); expect(a.count).toBe(6); expect(a.bars.map((b) => b.label)).toEqual(['2025', '2026']);
+    expect(summarize([], 'all', now).length).toBe(0);
+  });
+  it('událost do kalendáře', () => {
+    const e = calendarEvent({ id: 'x', name: 'Děvín, okruh; test', start: Date.UTC(2026, 5, 1, 7), duration: 7200, note: 'a\nb' }, 0);
+    expect(e).toContain('DTSTART:20260601T070000Z\r\nDTEND:20260601T090000Z'); expect(e).toContain('SUMMARY:Děvín\\, okruh\\; test'); expect(e).toContain('TRIGGER:-PT1H');
+  });
+});

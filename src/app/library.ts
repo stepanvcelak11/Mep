@@ -6,7 +6,7 @@ import { routeFromCoords } from '../core/plan';
 import { dbAll, dbDel, dbPut, uid } from './db';
 import { call } from './engine';
 import { importPackFile } from './packs';
-import { type Item, items, mode, points, type SavedPoint, say, settings } from './state';
+import { type Item, items, mode, type Place, points, type SavedPoint, say, settings } from './state';
 
 const COLORS = ['#7a3fb8', '#0b7a75', '#b83f7a', '#4a5fc1', '#8a5a00'];
 
@@ -27,8 +27,9 @@ export async function removeItem(id: string) { await dbDel('items', id); items.v
 export async function savePoint(p: Omit<SavedPoint, 'id'>) { const s = { ...p, id: uid() }; await dbPut('points', s); points.value = [...points.value, s]; return s; }
 export async function removePoint(id: string) { await dbDel('points', id); points.value = points.value.filter((p) => p.id !== id); }
 
-export function savePlan(p: Plan, name: string) {
-  return addItem({ kind: 'route', name, mode: p.route.mode, coords: [p.route.coords], length: p.route.length, up: Math.round(p.route.up), duration: p.route.duration });
+/** `via` = body z plánovače, aby šla trasa později upravit; „Moje poloha“ se uloží jako pevné místo. */
+export function savePlan(p: Plan, name: string, via?: Place[], plannedAt?: number) {
+  return addItem({ kind: 'route', name, via, plannedAt, mode: p.route.mode, coords: [p.route.coords], length: p.route.length, up: Math.round(p.route.up), duration: p.route.duration });
 }
 
 /** Uložená trasa → plán k navigaci; chybějící výšky se doplní z offline modelu. */

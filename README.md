@@ -56,6 +56,13 @@ iPhone se při prvním klepnutí na polohu zeptá na pohyb a orientaci. Bez povo
 
 S internetem stáhne předpověď a porovná ji s tím, kde na trase v kterou chvíli budeš. Řekne, za jak dlouho začne pršet, kde tě to zastihne a kdy vyrazit, aby to vyšlo v suchu. Během navigace a záznamu předpověď obnovuje a ozve se, když přibude déšť. Offline použije předpověď uloženou nejvýš před 12 hodinami.
 
+## Stopař, plány a statistiky
+
+- **Stopař:** Menu → **Zaznamenat trasu**. Nahrává cestu, vzdálenost, čas v pohybu, tempo a převýšení. Po uložení ukáže výškový profil, rychlost po trase, jednotlivé kilometry a zastávky.
+- **Trasy na příště:** naplánovanou trasu uložíš hvězdičkou. Později ji upravíš, vybereš den a čas, uvidíš předpověď na ten den a připomínku si přidáš do kalendáře telefonu. Den předem se trasa ukáže na úvodní obrazovce.
+- **Statistiky:** součty za týden, měsíc, rok i celkem, zvlášť pro každý pohyb. K tomu rekordy včetně nejrychlejšího 1, 5 a 10 km v běhu.
+- Staré záznamy z hodinek nebo z Mapy.com nahraješ jako GPX a započítají se taky.
+
 ## Vzhled
 
 **Menu → Vzhled:** barva aplikace, tvar panelů, denní a noční režim, větší písmo. Ukazatel polohy může být šipka, kapka, autíčko, emoji nebo vlastní fotka, s vlastní barvou a velikostí.

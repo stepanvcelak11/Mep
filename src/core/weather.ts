@@ -90,7 +90,7 @@ export function outlook(spots: Spot[], cells: Cell[], canShift = true): Outlook 
 export const API = 'https://api.open-meteo.com/v1/forecast';
 export function requestUrl(keys: string[]): string {
   const at = keys.map(cellCenter);
-  return `${API}?latitude=${at.map((a) => a[1]).join(',')}&longitude=${at.map((a) => a[0]).join(',')}&minutely_15=precipitation,weather_code,temperature_2m,wind_gusts_10m&hourly=precipitation_probability&timeformat=unixtime&timezone=GMT&forecast_days=3`;
+  return `${API}?latitude=${at.map((a) => a[1]).join(',')}&longitude=${at.map((a) => a[0]).join(',')}&minutely_15=precipitation,weather_code,temperature_2m,wind_gusts_10m&hourly=precipitation_probability&timeformat=unixtime&timezone=GMT&forecast_days=7`;
 }
 interface Raw { minutely_15?: { time: number[]; precipitation: (number | null)[]; weather_code: (number | null)[]; temperature_2m: (number | null)[]; wind_gusts_10m: (number | null)[] }; hourly?: { time: number[]; precipitation_probability?: (number | null)[] } }
 export function parseForecast(json: unknown, keys: string[], fetched: number): Record<string, Cell> {

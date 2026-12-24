@@ -3,7 +3,7 @@ import { call } from './engine';
 import { dbAll, dbDel, dbPut, uid } from './db';
 import { askSensors, onFix, startGps } from './gps';
 import { addItem } from './library';
-import { type Fix, mode, rec, type Recording, say } from './state';
+import { type Fix, itemId, mode, panel, rec, type Recording, say } from './state';
 
 /** Průběžně se ukládá, takže ani zabitá aplikace záznam neztratí. */
 let unsaved = 0;
@@ -40,11 +40,12 @@ export async function stopRec() {
     // Výška z telefonu skáče o desítky metrů a v Česku ji Android hlásí asi o 45 m výš; výškový model ve stažené mapě je lepší.
     const ele = await call('elevations', { coords: r.points.map((p) => [p.c[0], p.c[1]]) }).catch(() => []);
     if (ele.length === r.points.length && ele.every((e) => e !== null)) { r.points.forEach((p, i) => { p.c[2] = ele[i]; }); r.up = climb(ele as number[]).up; }
-    await addItem({
+    const it = await addItem({
       kind: 'track', name: `${{ car: 'Jízda', bike: 'Kolo', run: 'Běh', foot: 'Procházka' }[mode.value]} ${new Date(r.started).toLocaleDateString('cs', { day: 'numeric', month: 'numeric' })}`,
       mode: mode.value, coords: [r.points.map((p) => p.c)], times: r.points.map((p) => p.t), length: r.length, up: Math.round(r.up), duration: r.moving, created: r.started,
     });
-    say('Záznam uložen do Moje trasy');
+    itemId.value = it.id; panel.value = 'item'; // rovnou statistiky
+    say('Záznam uložen');
   } else say('Záznam byl prázdný, nic se neuložilo');
   await dbDel('rec', r.id);
 }
