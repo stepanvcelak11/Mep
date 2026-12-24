@@ -5,12 +5,17 @@ on:
   schedule:
     - cron: '17 2 * * 1' # každé pondělí čerstvé mapy a jízdní řády
   workflow_dispatch:
+    inputs:
+      quick:
+        description: Jen aplikace a MHD, bez čekání na mapy Česka a Evropy
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: deploy-${{ github.ref }}
+  group: deploy-${{ github.ref }}${{ inputs.quick && '-quick' || '' }}
   cancel-in-progress: false # stahování Evropy trvá dlouho, další push ho nesmí zahodit
 
 jobs:
@@ -28,6 +33,7 @@ jobs:
         with: { name: app, path: dist, retention-days: 3 }
 
   czech:
+    if: ${{ !inputs.quick }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     needs: app
@@ -76,6 +82,7 @@ jobs:
         with: { name: packs-mhd, path: out, retention-days: 3 }
 
   europe-data:
+    if: ${{ !inputs.quick }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     needs: app
