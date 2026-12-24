@@ -9,10 +9,10 @@ Bez reklam, účtů a placených funkcí. Trasy a záznamy telefon neopouští. 
 ### 1. Zapni web (jen jednou)
 
 1. Na GitHubu v tomto repozitáři otevři **Settings → Pages** a u **Source** vyber **GitHub Actions**.
-2. Otevři záložku **Actions → Mapy a nasazení → Run workflow**.
+2. Otevři záložku **Actions → Aplikace → Run workflow**.
 3. Až běh doběhne, najdeš aplikaci na `https://<uživatel>.github.io/<Repozitář>/`.
 
-První běh trvá déle, protože stahuje data celé Evropy. Další ho používají z mezipaměti. Mapy Česka a jízdní řády se samy obnovují každé pondělí, evropské silnice jednou za měsíc.
+Aplikace se nasadí za pár minut. Mapy Česka a Evropy vyrábí zvlášť workflow **Mapy**, poprvé to trvá i hodinu a na web se doplní samy. Mapy Česka se obnovují každé pondělí, evropské silnice jednou za měsíc.
 
 ### 2. Nainstaluj aplikaci
 

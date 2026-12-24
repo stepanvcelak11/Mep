@@ -1,0 +1,98 @@
+name: Mapy
+
+# Vyrobí mapy Česka a Evropy a nechá je v mezipaměti. Na web je dává workflow „Aplikace“, které se spustí po něm.
+on:
+  push:
+    paths: ['packs/**', 'src/core/builder/**', src/core/tags.ts, src/core/osm.ts, src/core/search.ts, src/core/dem.ts, src/core/container.ts, src/core/bytes.ts, src/core/geo.ts, tools/build-pack.ts, tools/build-regions.sh, tools/ground.ts, tools/pbf.ts, tools/fetch-europe.sh, .github/workflows/mapy.yml]
+  schedule:
+    - cron: '17 2 * * 1,4' # nový týden = čerstvé Česko; čtvrtek jen udrží mezipaměť naživu
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mapy-${{ github.ref }}
+  cancel-in-progress: false # stavba trvá dlouho, další push ji nesmí zahodit
+
+jobs:
+  czech:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: { NODE_OPTIONS: --max-old-space-size=14000 }
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "WEEK=$(date +%G-%V)" >> "$GITHUB_ENV"
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: out
+          key: cz-${{ env.WEEK }}-${{ hashFiles('packs/**', 'src/core/builder/**', 'src/core/geo.ts', 'src/core/bytes.ts', 'src/core/container.ts', 'src/core/osm.ts', 'src/core/tags.ts', 'src/core/dem.ts', 'src/core/search.ts', 'tools/build-pack.ts', 'tools/build-regions.sh', 'tools/ground.ts', 'tools/pbf.ts') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          # Odkládací prostor: při špičce radši zpomalit než přijít o celý běh.
+          sudo fallocate -l 12G /swap-mep && sudo chmod 600 /swap-mep && sudo mkswap /swap-mep > /dev/null && sudo swapon /swap-mep && free -m
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool jq
+          npm ci
+          curl -fsSL --retry 4 -o cz.osm.pbf https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf
+          tools/build-regions.sh cz.osm.pbf out
+      - run: ls -lh out
+
+  europe-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: stred, list: germany austria switzerland liechtenstein czech-republic slovakia poland hungary slovenia }
+          - { part: zapad, list: france belgium netherlands luxembourg monaco andorra spain portugal }
+          - { part: sever, list: great-britain ireland-and-northern-ireland isle-of-man denmark norway sweden finland iceland estonia latvia lithuania faroe-islands }
+          - { part: jihovychod, list: italy malta croatia bosnia-herzegovina serbia montenegro kosovo macedonia albania greece bulgaria romania moldova ukraine belarus turkey cyprus }
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "MONTH=$(date +%Y-%m)" >> "$GITHUB_ENV"
+      # Celá Evropa má přes 30 GB, proto se stahuje jen jednou za měsíc.
+      - id: cache
+        uses: actions/cache@v4
+        with: { path: part, key: "eu-${{ matrix.part }}-${{ env.MONTH }}-${{ hashFiles('tools/fetch-europe.sh') }}" }
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          mkdir -p part && tools/fetch-europe.sh part/${{ matrix.part }}.osm.pbf ${{ matrix.list }}
+      - uses: actions/upload-artifact@v4
+        with: { name: "eu-${{ matrix.part }}", path: part, retention-days: 3, compression-level: 0 }
+
+  europe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    needs: europe-data
+    env: { NODE_OPTIONS: --max-old-space-size=14500 }
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "MONTH=$(date +%Y-%m)" >> "$GITHUB_ENV"
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: out
+          key: eu-packs-${{ env.MONTH }}-${{ hashFiles('packs/**', 'src/core/builder/**', 'src/core/geo.ts', 'src/core/bytes.ts', 'src/core/container.ts', 'src/core/osm.ts', 'src/core/tags.ts', 'src/core/dem.ts', 'src/core/search.ts', 'tools/build-pack.ts', 'tools/ground.ts', 'tools/pbf.ts', 'tools/fetch-europe.sh') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/download-artifact@v4
+        with: { pattern: eu-*, path: parts, merge-multiple: true }
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          # Odkládací prostor: při špičce radši zpomalit než přijít o celý běh.
+          sudo fallocate -l 12G /swap-mep && sudo chmod 600 /swap-mep && sudo mkswap /swap-mep > /dev/null && sudo swapon /swap-mep && free -m
+          npm ci
+          sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
+          osmium merge parts/*.osm.pbf -o europe.osm.pbf && ls -lh parts europe.osm.pbf && rm -rf parts
+          jq -r '.[] | select(.detail == "main") | [.id, (.bbox | map(tostring) | join(",")), .name] | @tsv' packs/regions.json |
+          while IFS=$'\t' read -r id bbox name; do npx tsx tools/build-pack.ts --in europe.osm.pbf --id "$id" --name "$name" --detail main --bbox="$bbox" --out out < /dev/null; done
+          free -m
+      - run: ls -lh out
