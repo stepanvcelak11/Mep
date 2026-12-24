@@ -14,7 +14,7 @@
 - 25. 12. Výkon na velké oblasti změřen: trasa přes 120 km kolem 0,1 s, hledání jednotky ms (na serveru, telefon bude pomalejší)
 - 25. 12. Přístupnost: kontrast v pořádku ve všech motivech, opravené zalamování čísel a hlášky přes údaje navigace
 - 25. 12. Baterie: mapa se při stání a se zhasnutým displejem nepřekresluje
+- 25. 12. „Co je poblízku“: nejbližší voda, WC, jídlo, obchod, lékárna, zastávka a další, offline
 
 ## Na řadě
-1. „Co je poblízku“: nejbližší voda, WC, lékárna, zastávka offline
-2. Zkušební projekce celé cesty: navigace s hlasem od startu do cíle na skutečné trase
+1. Zkušební projekce celé cesty: navigace s hlasem od startu do cíle na skutečné trase

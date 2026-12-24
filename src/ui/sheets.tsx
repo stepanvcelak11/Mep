@@ -4,7 +4,7 @@ import type { Plan } from '../core/plan';
 import { vehicleName } from '../core/plan';
 import type { Mode } from '../core/routing/graph';
 import { parseCoords } from '../core/coords';
-import { KIND_LABEL, type SearchHit } from '../core/search';
+import { KIND_LABEL, NEARBY, type SearchHit } from '../core/search';
 import { bboxArea, bboxAround, bboxContains, distance, inBBox } from '../core/geo';
 import { dayTime, hm, km, latLon, mb, mins, MODE } from '../app/format';
 import { call } from '../app/engine';
@@ -29,6 +29,7 @@ export function ModeBar() {
   return <div class="modes" role="radiogroup" aria-label="Způsob pohybu">{MODES.map(([m, t]) => <button type="button" role="radio" aria-checked={S.mode.value === m} onClick={() => S.set({ mode: m })}><Icon n={m} size={22} /><span>{t}</span></button>)}</div>;
 }
 
+const CAR = new Set(['fuel', 'charging', 'parking']);
 export function Search() {
   const [q, setQ] = useState(''), [hits, setHits] = useState<SearchHit[]>([]), [busy, setBusy] = useState(false), input = useRef<HTMLInputElement>(null), last = useRef(0);
   useEffect(() => { input.current?.focus(); }, []);
@@ -45,6 +46,12 @@ export function Search() {
     return () => clearTimeout(t);
   }, [q]);
   const target = S.searchFor.value;
+  const [kind, setKind] = useState<string | null>(null);
+  const show = (k: string | null) => {
+    setKind(k); if (!k) { setHits([]); return; }
+    const my = ++last.current; setHits([]); setBusy(true); input.current?.blur();
+    void call('nearby', { kinds: NEARBY[k].kinds, at: from }).then((r) => { if (my === last.current) setHits(r); }, () => {}).finally(() => { if (my === last.current) setBusy(false); });
+  };
   // Řadí se podle toho, na co se člověk dívá, ale vzdálenost ho zajímá od něj.
   const from = S.gps.value ? ([S.gps.value.lon, S.gps.value.lat] as [number, number]) : S.nearHere();
   const choose = (h: { name: string; lon: number; lat: number }, hit?: SearchHit) => {
@@ -58,15 +65,17 @@ export function Search() {
     <div class="search" role="dialog" aria-label="Hledání">
       <form onSubmit={(e) => { e.preventDefault(); if (hits[0]) choose(hits[0], hits[0]); }}>
         <button type="button" class="ghost" aria-label="Zpět" onClick={() => { S.panel.value = target >= 0 ? 'plan' : 'none'; }}><Icon n="back" /></button>
-        <input id="q" ref={input} type="search" enterkeyhint="search" autocomplete="off" placeholder={target === 0 ? 'Odkud?' : 'Místo, ulice a číslo, souřadnice'} value={q} onInput={(e) => setQ(e.currentTarget.value)} />
+        <input id="q" ref={input} type="search" enterkeyhint="search" autocomplete="off" placeholder={target === 0 ? 'Odkud?' : 'Místo, ulice a číslo, souřadnice'} value={q} onInput={(e) => { setKind(null); setQ(e.currentTarget.value); }} />
       </form>
+      {!q && <div class="near" role="group" aria-label="Poblízku">{Object.entries(NEARBY).filter(([k]) => (S.mode.value === 'car' ? !['shelter', 'bikeshop', 'water'].includes(k) : !['fuel', 'charging', 'parking'].includes(k)) && (k !== 'bikeshop' || S.mode.value === 'bike')).sort(([a], [b]) => (S.mode.value === 'car' ? Number(CAR.has(b)) - Number(CAR.has(a)) : 0)).map(([k, n]) => <button type="button" key={k} aria-pressed={kind === k} onClick={() => show(kind === k ? null : k)}><Icon n={ICON[k] ?? k} size={22} />{n.label}</button>)}</div>}
       <ul class="list">
-        {target >= 0 && !q && <li><button type="button" onClick={() => { startGps(); setStop(target, ME); S.panel.value = 'plan'; }}><Icon n="locate" /><span>Moje poloha</span></button></li>}
-        {target >= 0 && !q && <li><button type="button" onClick={() => { S.panel.value = 'plan'; pickOnMap.value = target; S.say('Klepni na místo v mapě'); }}><Icon n="pin" /><span>Vybrat na mapě</span></button></li>}
-        {!q && ROLES.map(([r, t]) => { const p = S.points.value.find((x) => x.role === r); return p ? <li key={r}><button type="button" onClick={() => choose(p)}><Icon n={r} /><span>{t}</span>{S.gps.value && <em>{km(distance(S.gps.value.lon, S.gps.value.lat, p.lon, p.lat))}</em>}</button></li> : null; })}
-        {saved.filter((p) => q || !p.role).slice(0, 5).map((p) => <li key={p.id}><button type="button" onClick={() => choose(p)}><Icon n="star" /><span>{p.name}<small>Uložený bod</small></span></button></li>)}
-        {(q.trim().length < 2 ? S.recent.value : hits).map((h) => <li key={`${h.name}${h.lon}`}><button type="button" onClick={() => choose(h, h)}><Icon n={ICON[h.kind] ?? 'pin'} /><span>{h.name}<small>{[h.kind !== 'saved' && KIND_LABEL[h.kind], h.context !== h.name && h.context].filter(Boolean).join(', ')}</small></span>{h.dist !== undefined && <em>{km(distance(...from, h.lon, h.lat))}</em>}</button></li>)}
+        {target >= 0 && !q && !kind && <li><button type="button" onClick={() => { startGps(); setStop(target, ME); S.panel.value = 'plan'; }}><Icon n="locate" /><span>Moje poloha</span></button></li>}
+        {target >= 0 && !q && !kind && <li><button type="button" onClick={() => { S.panel.value = 'plan'; pickOnMap.value = target; S.say('Klepni na místo v mapě'); }}><Icon n="pin" /><span>Vybrat na mapě</span></button></li>}
+        {!q && !kind && ROLES.map(([r, t]) => { const p = S.points.value.find((x) => x.role === r); return p ? <li key={r}><button type="button" onClick={() => choose(p)}><Icon n={r} /><span>{t}</span>{S.gps.value && <em>{km(distance(S.gps.value.lon, S.gps.value.lat, p.lon, p.lat))}</em>}</button></li> : null; })}
+        {(kind ? [] : saved).filter((p) => q || !p.role).slice(0, 5).map((p) => <li key={p.id}><button type="button" onClick={() => choose(p)}><Icon n="star" /><span>{p.name}<small>Uložený bod</small></span></button></li>)}
+        {(q.trim().length < 2 && !kind ? S.recent.value : hits).map((h) => <li key={`${h.name}${h.lon}`}><button type="button" onClick={() => choose(h, h)}><Icon n={ICON[h.kind] ?? 'pin'} /><span>{h.name}<small>{[h.kind !== 'saved' && h.name !== KIND_LABEL[h.kind] && !kind && KIND_LABEL[h.kind], h.context !== h.name && h.context].filter(Boolean).join(', ')}</small></span>{h.dist !== undefined && <em>{km(distance(...from, h.lon, h.lat))}</em>}</button></li>)}
       </ul>
+      {kind && !hits.length && !busy && <div class="empty"><p>{noMaps ? 'Zatím nemáš staženou žádnou mapu.' : `${NEARBY[kind].label}: do 30 km ve stažených podrobných mapách nic není.`}</p>{noMaps && <Btn class="primary" icon="download" onClick={go('maps')}>Stáhnout mapu</Btn>}</div>}
       {q.trim().length > 1 && !hits.length && !busy && !saved.length && (noMaps
         ? <div class="empty"><p>Hledá se v mapách uložených v telefonu a zatím tu žádná není.</p><Btn class="primary" icon="download" onClick={go('maps')}>Stáhnout mapu</Btn></div>
         : /https?:/.test(q) ? <div class="empty"><p>V tomhle odkazu souřadnice nejsou. Zkrácené odkazy nejdřív otevři a zkopíruj celou adresu.</p></div>
@@ -74,7 +83,7 @@ export function Search() {
     </div>
   );
 }
-const ICON: Record<string, string> = { street: 'route', address: 'home', water: 'water', spring: 'spring', shelter: 'shelter', toilets: 'toilets', viewpoint: 'viewpoint', peak: 'peak', fuel: 'fuel', charging: 'charging', parking: 'parking', stop: 'bus', station: 'station', hospital: 'hospital', pharmacy: 'pharmacy', castle: 'castle', saved: 'pin' };
+const ICON: Record<string, string> = { street: 'route', address: 'home', water: 'water', spring: 'spring', shelter: 'shelter', toilets: 'toilets', viewpoint: 'viewpoint', peak: 'peak', fuel: 'fuel', charging: 'charging', parking: 'parking', stop: 'bus', station: 'station', hospital: 'hospital', pharmacy: 'pharmacy', castle: 'castle', food: 'food', shop: 'shop', atm: 'atm', bikeshop: 'bikeshop', saved: 'pin' };
 /** Čeká se na klepnutí do mapy pro daný bod trasy. */
 export const pickOnMap = signal<number | null>(null);
 

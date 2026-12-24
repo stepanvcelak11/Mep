@@ -60,6 +60,7 @@ S internetem stáhne předpověď a porovná ji s tím, kde na trase v kterou ch
 
 - **Stopař:** Menu → **Zaznamenat trasu**. Nahrává cestu, vzdálenost, čas v pohybu, tempo a převýšení. Po uložení ukáže výškový profil, rychlost po trase, jednotlivé kilometry a zastávky.
 - **Trasy na příště:** naplánovanou trasu uložíš hvězdičkou. Později ji upravíš, vybereš den a čas, uvidíš předpověď na ten den a připomínku si přidáš do kalendáře telefonu. Den předem se trasa ukáže na úvodní obrazovce.
+- **Co je poblízku:** v hledání klepni na Voda, WC, Jídlo, Obchod, Lékárna, Zastávka a další. Ukáže nejbližší místa ve stažených podrobných mapách. Jídlo, obchody a bankomaty mají až mapy stažené po 25. 12. 2026.
 - **Odkaz z jiné mapy:** zkopírovanou adresu z Mapy.com, Google, Apple nebo OSM vlož do hledání. Funguje i offline, kromě zkrácených odkazů.
 - **Domů a do práce:** podrž prst na mapě (nebo místo najdi) a zvol **Tady bydlím** nebo **Tady pracuju**. Pak jsou první v hledání.
 - **Trasa z GPX:** když z ní sejdeš, šipka ukáže směr zpátky a vzdálenost.

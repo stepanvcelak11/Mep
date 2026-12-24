@@ -202,3 +202,6 @@ body:has(.recbar) .jobchip { top: calc(var(--t) + 66px); }
 .tiles dd, .nums b, .card strong, .field { white-space: nowrap; }
 @media (max-width: 350px) { .field { padding: 0 10px; gap: 7px; min-width: 0; overflow: hidden; } }
 body:has(.dash) .toast { bottom: calc(150px * var(--z) + var(--b)); } body:has(.dim) .toast { bottom: calc(24px + var(--b)); }
+.near { display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px 8px; margin: 0 -2px; scrollbar-width: none; flex: none; }
+.near button { flex: none; display: inline-flex; align-items: center; gap: 7px; min-height: 44px; padding: 0 14px 0 11px; border-radius: calc(13px * var(--r)); background: var(--fill); font-weight: 550; font-size: 15px; }
+.near [aria-pressed=true] { background: var(--accent); color: var(--on); }

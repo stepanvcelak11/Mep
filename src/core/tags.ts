@@ -136,6 +136,16 @@ export function classifyPoi(t: Tags): PoiKind | null {
   return null;
 }
 
+/** Místa jen pro hledání; do mapy by se jich vešlo moc. */
+export function classifyPlace(t: Tags): PoiKind | 'food' | 'shop' | 'atm' | 'bikeshop' | null {
+  const p = classifyPoi(t);
+  if (p) return p;
+  if (/^(restaurant|cafe|pub|fast_food|bar|biergarten|ice_cream)$/.test(t.amenity ?? '')) return 'food';
+  if (t.amenity === 'atm') return 'atm';
+  if (/^(supermarket|convenience|bakery)$/.test(t.shop ?? '')) return 'shop';
+  return t.shop === 'bicycle' || t.amenity === 'bicycle_repair_station' ? 'bikeshop' : null;
+}
+
 /** Barva české turistické značky z relace (KČT nebo osmc:symbol). */
 export function trailColor(t: Tags): 'red' | 'blue' | 'green' | 'yellow' | null {
   for (const c of ['red', 'blue', 'green', 'yellow'] as const) if (t[`kct_${c}`] || t.colour === c) return c;

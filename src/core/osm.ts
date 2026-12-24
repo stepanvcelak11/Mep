@@ -62,7 +62,7 @@ export class OsmData {
 }
 
 function isUsefulNode(t: Tags) {
-  return !!(t.place || t.amenity || t.natural || t.tourism || t.historic || t.highway || t.railway || t['addr:housenumber'] || t.public_transport);
+  return !!(t.place || t.amenity || t.natural || t.tourism || t.historic || t.highway || t.railway || t['addr:housenumber'] || t.public_transport || t.shop);
 }
 
 interface OverpassElement {

@@ -1,3 +1,5 @@
+import { OsmData } from '../src/core/osm';
+import { buildSearch, SearchIndex } from '../src/core/search';
 import { describe, expect, it } from 'vitest';
 import { parseGpx, writeGpx } from '../src/core/gpx';
 import { joinRoutes, routeFromCoords } from '../src/core/plan';
@@ -51,4 +53,16 @@ it('soumrak cestou', () => {
   expect(duskOn(r, noon)).toBeNull(); // hotovo za světla
   const d = duskOn(long, noon)!; expect(d.along).toBe(10000); expect(new Date(d.time).getUTCHours()).toBe(15);
   expect(duskOn(long, noon + 8 * 3600000)).toBeNull(); // vyráží už potmě
+});
+
+it('poblízku: nejbližší místa daného druhu a hledání podle druhu', () => {
+  const d = new OsmData(); let id = 1;
+  const add = (dx: number, tags: Record<string, string>) => d.addNode(id++, 16.6 + dx, 49.2, tags);
+  add(0, { place: 'town', name: 'Ves' }); add(0.02, { amenity: 'pharmacy', name: 'U Anděla' }); add(0.01, { amenity: 'pharmacy' }); add(0.005, { amenity: 'restaurant', name: 'Na Růžku' }); add(0.001, { amenity: 'cafe' }); add(0.003, { shop: 'bakery', name: 'Pekárna' }); add(0.9, { amenity: 'pharmacy', name: 'Daleko' }); add(0.001, { shop: 'shoes', name: 'Boty' });
+  const s = SearchIndex.decode(buildSearch(d, [], false));
+  expect(s.nearby(['pharmacy'], [16.6, 49.2]).map((h) => h.name)).toEqual(['Lékárna', 'U Anděla']);
+  expect(s.nearby(['food'], [16.6, 49.2]).map((h) => h.name)).toEqual(['Na Růžku']);
+  expect(s.nearby(['shop'], [16.6, 49.2])).toHaveLength(1);
+  expect(s.find('lékárna', [16.6, 49.2]).map((h) => h.name)).toContain('U Anděla');
+  expect(s.find('lékárna ves', [16.6, 49.2])).toHaveLength(2);
 });

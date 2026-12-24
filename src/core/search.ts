@@ -1,6 +1,6 @@
 import { distance } from './geo';
 import type { OsmData } from './osm';
-import { classifyPoi, displayName, ROAD } from './tags';
+import { classifyPlace, displayName, ROAD } from './tags';
 import type { RoadWay } from './builder/graph';
 
 export interface SearchHit { name: string; kind: string; context: string; lon: number; lat: number; dist?: number }
@@ -71,15 +71,15 @@ export function buildSearch(osm: OsmData, roads: RoadWay[], roadsOnly: boolean):
     };
     const seen = new Set<string>();
     const poi = (t: Record<string, string>, lon: number, lat: number) => {
-      const k = classifyPoi(t);
-      if (!k || k === 'bench' || (!t.name && !['water', 'toilets', 'shelter', 'spring'].includes(k)) || (k === 'parking' && !t.name)) return;
+      const k = classifyPlace(t), name = t.name ?? t.brand ?? t.operator ?? '';
+      if (!k || k === 'bench' || (!name && !NAMELESS.has(k)) || (k === 'parking' && !t.name)) return;
       const c = nearest(lon, lat);
       if (k === 'stop') { const key = `${t.name}|${c}`; if (seen.has(key)) return; seen.add(key); }
-      add(k, t.name ?? '', c, lon, lat);
+      add(k, k === 'water' || k === 'toilets' ? t.name ?? '' : name, c, lon, lat);
     };
     for (const n of osm.nodes) { house(n.tags, n.lon, n.lat); poi(n.tags, n.lon, n.lat); }
     for (const w of osm.ways) {
-      if (!w.tags['addr:housenumber'] && !classifyPoi(w.tags)) continue;
+      if (!w.tags['addr:housenumber'] && !classifyPlace(w.tags)) continue;
       const i = osm.coords.find(w.refs[0]);
       if (i >= 0) { house(w.tags, osm.coords.lon(i), osm.coords.lat(i)); poi(w.tags, osm.coords.lon(i), osm.coords.lat(i)); }
     }
@@ -88,20 +88,30 @@ export function buildSearch(osm: OsmData, roads: RoadWay[], roadsOnly: boolean):
 }
 
 const RANK: Record<string, number> = { city: 0, town: 1, village: 2, suburb: 2.5, street: 4, station: 3, stop: 4.5, peak: 3.5, castle: 3.5, hamlet: 4 };
+const NAMELESS = new Set(['water', 'toilets', 'shelter', 'spring', 'atm', 'charging', 'pharmacy', 'fuel', 'bikeshop']);
+/** Nabídka „Poblízku“ a druhy, které pod ni spadají. */
+export const NEARBY: Record<string, { label: string; kinds: string[] }> = {
+  water: { label: 'Voda', kinds: ['water', 'spring'] }, toilets: { label: 'WC', kinds: ['toilets'] }, food: { label: 'Jídlo', kinds: ['food'] }, shop: { label: 'Obchod', kinds: ['shop'] },
+  pharmacy: { label: 'Lékárna', kinds: ['pharmacy'] }, stop: { label: 'Zastávka', kinds: ['stop', 'station'] }, shelter: { label: 'Přístřešek', kinds: ['shelter'] }, viewpoint: { label: 'Výhled', kinds: ['viewpoint', 'peak', 'castle'] },
+  atm: { label: 'Bankomat', kinds: ['atm'] }, bikeshop: { label: 'Servis kol', kinds: ['bikeshop'] }, fuel: { label: 'Benzínka', kinds: ['fuel'] }, charging: { label: 'Nabíječka', kinds: ['charging'] }, parking: { label: 'Parkování', kinds: ['parking'] }, hospital: { label: 'Nemocnice', kinds: ['hospital'] },
+};
+const POI = new Set(Object.values(NEARBY).flatMap((n) => n.kinds));
 /** Bezejmenné užitečné body jdou najít slovem („pítko“). */
 export const KIND_LABEL: Record<string, string> = {
   city: 'Město', town: 'Město', village: 'Obec', suburb: 'Městská část', quarter: 'Čtvrť', neighbourhood: 'Čtvrť', hamlet: 'Osada',
   isolated_dwelling: 'Samota', locality: 'Místo', street: 'Ulice', address: 'Adresa', water: 'Pítko', bench: 'Lavička', shelter: 'Přístřešek', toilets: 'WC',
   viewpoint: 'Vyhlídka', peak: 'Vrchol', spring: 'Pramen', fuel: 'Čerpací stanice', charging: 'Nabíječka', parking: 'Parkoviště',
-  stop: 'Zastávka', station: 'Nádraží', hospital: 'Nemocnice', pharmacy: 'Lékárna', castle: 'Hrad', saved: 'Uložený bod',
+  stop: 'Zastávka', station: 'Nádraží', hospital: 'Nemocnice', pharmacy: 'Lékárna', castle: 'Hrad', food: 'Jídlo a pití', shop: 'Obchod', atm: 'Bankomat', bikeshop: 'Servis kol', saved: 'Uložený bod',
 };
 
 export class SearchIndex {
   private folded: string[];
   private cityFolded: string[];
+  private labels: Record<string, string>;
   constructor(private d: IndexData) {
     this.folded = d.n.map((n, i) => fold(n || KIND_LABEL[d.k[i]] || ''));
     this.cityFolded = d.cities.map(fold);
+    this.labels = Object.fromEntries(Object.entries(KIND_LABEL).filter(([k]) => POI.has(k)).map(([k, v]) => [k, ` ${fold(v)}`]));
   }
   static decode(buf: Uint8Array) { return new SearchIndex(JSON.parse(new TextDecoder().decode(buf)) as IndexData); }
 
@@ -121,6 +131,7 @@ export class SearchIndex {
         if (at === 0) s -= f.length === t.length ? 3 : 2;
         else if (at > 0 && /[\s\-.(]/.test(f[at - 1])) s -= 1;
         else if (` ${this.cityFolded[d.c[i]]}`.includes(` ${t}`)) s -= 0.5;
+        else if (t.length > 2 && this.labels[d.k[i]]?.includes(` ${t}`)) s -= 1; // „lékárna“ najde i „U Anděla“
         else if (at < 0 || t.length < 3) { ok = false; break; }
       }
       if (!ok) continue;
@@ -141,6 +152,17 @@ export class SearchIndex {
     }
     if (near) for (const h of out) h.dist = distance(near[0], near[1], h.lon, h.lat);
     return out;
+  }
+
+  /** Nejbližší místa daného druhu, do 30 km. */
+  nearby(kinds: string[], at: [number, number], limit = 15): SearchHit[] {
+    const { d } = this, want = new Set(kinds), out: SearchHit[] = [];
+    for (let i = 0; i < d.k.length; i++) {
+      if (!want.has(d.k[i])) continue;
+      const lon = d.x[i] / 1e5, lat = d.y[i] / 1e5, dist = distance(at[0], at[1], lon, lat);
+      if (dist < 30000) out.push({ name: d.n[i] || KIND_LABEL[d.k[i]], kind: d.k[i], context: d.cities[d.c[i]], lon, lat, dist });
+    }
+    return out.sort((a, b) => a.dist! - b.dist!).slice(0, limit);
   }
 
   /** Nejbližší pojmenovaná ulice nebo sídlo – pro popis bodu na mapě. */

@@ -45,7 +45,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: out
-          key: cz-${{ env.WEEK }}-${{ hashFiles('packs/**', 'src/core/builder/**', 'src/core/routing/**', 'src/core/geo.ts', 'src/core/bytes.ts', 'src/core/container.ts', 'src/core/osm.ts', 'src/core/tags.ts', 'src/core/dem.ts', 'src/core/search.ts', 'tools/build-pack.ts', 'tools/build-regions.sh', 'tools/ground.ts', 'tools/pbf.ts') }}
+          key: cz-${{ env.WEEK }}-${{ hashFiles('packs/**', 'src/core/builder/**', 'src/core/geo.ts', 'src/core/bytes.ts', 'src/core/container.ts', 'src/core/osm.ts', 'src/core/tags.ts', 'src/core/dem.ts', 'src/core/search.ts', 'tools/build-pack.ts', 'tools/build-regions.sh', 'tools/ground.ts', 'tools/pbf.ts') }}
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
@@ -122,7 +122,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: out
-          key: eu-packs-${{ env.MONTH }}-${{ hashFiles('packs/**', 'src/core/builder/**', 'src/core/routing/**', 'src/core/geo.ts', 'src/core/bytes.ts', 'src/core/container.ts', 'src/core/osm.ts', 'src/core/tags.ts', 'src/core/dem.ts', 'src/core/search.ts', 'tools/build-pack.ts', 'tools/ground.ts', 'tools/pbf.ts', 'tools/fetch-europe.sh') }}
+          key: eu-packs-${{ env.MONTH }}-${{ hashFiles('packs/**', 'src/core/builder/**', 'src/core/geo.ts', 'src/core/bytes.ts', 'src/core/container.ts', 'src/core/osm.ts', 'src/core/tags.ts', 'src/core/dem.ts', 'src/core/search.ts', 'tools/build-pack.ts', 'tools/ground.ts', 'tools/pbf.ts', 'tools/fetch-europe.sh') }}
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }

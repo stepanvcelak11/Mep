@@ -212,6 +212,12 @@ const api = {
     return out.slice(0, 15);
   },
 
+  async nearby(a: { kinds: string[]; at: LonLat }): Promise<SearchHit[]> {
+    const all = (await Promise.all(maps().filter((p) => (p.header.detail ?? 'full') === 'full').map(async (p) => (await indexOf(p)).nearby(a.kinds, a.at)))).flat().sort((x, y) => x.dist! - y.dist!);
+    // Překrývající se oblasti obsahují totéž místo dvakrát.
+    return all.filter((h, i) => !all.slice(0, i).some((o) => o.name === h.name && distance(o.lon, o.lat, h.lon, h.lat) < 15)).slice(0, 15);
+  },
+
   async describe(a: { at: LonLat }): Promise<{ label: string; ele: number | null }> {
     const p = covering([a.at])[0];
     if (!p) return { label: '', ele: null };
@@ -235,7 +241,7 @@ export type Api = { [K in keyof typeof api]: (...a: Parameters<(typeof api)[K]>)
 
 // Po jednom: vyhledávací pole routeru jsou sdílená a úložiště nesnese souběh.
 let queue: Promise<unknown> = Promise.resolve();
-const PARALLEL = new Set(['search', 'describe', 'elevations', 'transitStatus']);
+const PARALLEL = new Set(['search', 'nearby', 'describe', 'elevations', 'transitStatus']);
 self.onmessage = (ev: MessageEvent<{ id: number; method: keyof typeof api; arg: never }>) => {
   const { id, method, arg } = ev.data;
   let last = 0;
