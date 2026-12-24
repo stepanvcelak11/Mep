@@ -121,7 +121,7 @@ const api = {
   /** Vyrobí oblast přímo v telefonu z živých dat OpenStreetMap. */
   async buildArea(a: { name: string; bbox: BBox }, say: Progress) {
     say('Čekám na data OSM', null);
-    const json = await fetchOverpass(a.bbox, (n) => say(`Stahuji OSM (${(n / 1e6).toFixed(0)} MB)`, null));
+    const json = await fetchOverpass(a.bbox, (n) => say(`Stahuji OSM (${(n / 1e6).toFixed(0)} MB)`, null), (sec) => say(`Server je přetížený, zkusím to znovu za ${sec} s`, null));
     const osm = fromOverpass(json as never);
     const id = `moje-${slug(a.name)}`;
     const data = await buildPack(osm, { id, name: a.name, bbox: a.bbox, detail: 'full', fetchTerrarium, onProgress: say });

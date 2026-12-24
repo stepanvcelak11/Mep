@@ -1,10 +1,12 @@
-import type { BBox } from '../core/geo';
+import { type BBox, bboxArea } from '../core/geo';
 import type { FetchTerrarium } from '../core/dem';
 
 /** Dotaz na Overpass: jen to, co aplikace opravdu kreslí nebo používá. */
 export function overpassQuery(b: BBox): string {
   const box = `${b[1].toFixed(5)},${b[0].toFixed(5)},${b[3].toFixed(5)},${b[2].toFixed(5)}`;
-  return `[out:json][timeout:180][maxsize:1073741824][bbox:${box}];
+  // Server podle přídělu rozhoduje, koho při náporu odmítne, takže nežádat víc, než je potřeba.
+  const big = bboxArea(b) > 0.03;
+  return `[out:json][timeout:${big ? 150 : 60}][maxsize:${big ? 768 : 256}000000][bbox:${box}];
 (way[highway];way[route=ferry];way[railway~"^(rail|tram|light_rail|narrow_gauge)$"];way[waterway~"^(river|canal|stream)$"];
 way[natural~"^(coastline|water|wood|grassland|scrub|heath|bare_rock|scree|wetland)$"];
 way[landuse~"^(forest|meadow|grass|orchard|vineyard|cemetery|recreation_ground|residential|industrial|commercial|retail|quarry|reservoir|basin)$"];
@@ -20,16 +22,31 @@ node[railway~"^(station|halt|tram_stop)$"];node[highway=bus_stop];node["addr:hou
 
 const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
 
-export async function fetchOverpass(b: BBox, onBytes: (n: number) => void): Promise<unknown> {
+/** Veřejné servery bývají krátce přetížené; střídat je a mezi pokusy chvíli počkat. */
+export async function fetchOverpass(b: BBox, onBytes: (n: number) => void, onWait: (s: number) => void = () => {}): Promise<unknown> {
   let last = '';
-  for (const url of SERVERS) {
+  for (let i = 0; i < 6; i++) {
+    const url = SERVERS[i % SERVERS.length];
+    if (i && i % SERVERS.length === 0) { const s = i * 8; onWait(s); await new Promise((r) => setTimeout(r, s * 1000)); }
     try {
-      const r = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: overpassQuery(b) }) });
-      if (!r.ok) { last = r.status === 429 || r.status === 504 ? 'Server OSM je přetížený, zkus to za pár minut.' : `Server OSM odpověděl ${r.status}.`; continue; }
+      const r = await fetch(url, { method: 'POST', body: new URLSearchParams({ data: overpassQuery(b) }), signal: AbortSignal.timeout(240000) });
+      if (!r.ok) {
+        last = r.status === 429 || r.status >= 502 ? 'Server OSM je přetížený, zkus to za pár minut.' : `Server OSM odpověděl ${r.status}.`;
+        console.info(`Overpass ${new URL(url).host}: ${r.status}`);
+        if (r.status === 400) break; // chybný dotaz opakování nespraví
+        continue;
+      }
       const reader = r.body!.getReader(), parts: BlobPart[] = []; let n = 0;
       for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value as Uint8Array<ArrayBuffer>); n += value.length; onBytes(n); }
-      return JSON.parse(await new Blob(parts).text());
-    } catch (e) { last = e instanceof SyntaxError ? 'Server OSM poslal neúplná data.' : 'Server OSM není dostupný. Jsi online?'; }
+      const json = JSON.parse(await new Blob(parts).text()) as { remark?: string; elements: unknown[] };
+      // Přetečení času nebo paměti server hlásí uvnitř jinak platné odpovědi.
+      if (json.remark && /error/i.test(json.remark)) { last = 'Oblast je na server OSM moc velká, zkus menší čtverec.'; console.info(json.remark); continue; }
+      return json;
+    } catch (e) {
+      last = e instanceof SyntaxError ? 'Server OSM poslal neúplná data.' : 'Server OSM není dostupný. Jsi online?';
+      console.info(`Overpass ${new URL(url).host}: ${(e as Error).message}`);
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) break;
+    }
   }
   throw new Error(last);
 }
