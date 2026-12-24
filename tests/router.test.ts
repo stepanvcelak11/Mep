@@ -5,6 +5,7 @@ import { OsmData } from '../src/core/osm';
 import { DEFAULT_OPTIONS } from '../src/core/routing/profiles';
 import { Graph } from '../src/core/routing/graph';
 import { Router } from '../src/core/routing/router';
+import { APART, chain, stitch } from '../src/core/routing/stitch';
 
 /** Mřížka 6×6 ulic po ~111 m; id uzlu = řádek*10+sloupec+1. */
 export function grid(tweak?: (d: OsmData) => void) {
@@ -74,5 +75,21 @@ describe('router', () => {
     const t = rt.reach(P(0, 0), [{ lon: P(3, 2)[0], lat: P(3, 2)[1] }, { lon: P(5, 5)[0], lat: P(5, 5)[1] }], DEFAULT_OPTIONS, 500);
     expect(t[0]).toBeCloseTo(rt.route([P(0, 0), P(3, 2)], 'foot', DEFAULT_OPTIONS)[0].duration, -1);
     expect(t[1]).toBe(Infinity);
+  });
+});
+
+describe('trasa přes dvě stažené oblasti', () => {
+  const W: [number, number, number, number] = [16.599, 49.199, 16.6047, 49.206], E: typeof W = [16.6028, 49.199, 16.609, 49.206], area = (bbox: typeof W) => ({ bbox, load: async () => grid() });
+  it('naváže na společné cestě a nikde neskočí', async () => {
+    const r = await stitch([area(W), area(E)], [P(0, 0), P(4, 5)], 'foot', DEFAULT_OPTIONS), whole = grid().route([P(0, 0), P(4, 5)], 'foot', DEFAULT_OPTIONS)[0];
+    expect(Math.abs(r.length - whole.length)).toBeLessThan(5);
+    expect(r.maneuvers.filter((m) => m.turn === 'arrive')).toHaveLength(1); expect(r.maneuvers.filter((m) => m.turn === 'depart')).toHaveLength(1);
+    for (let i = 1; i < r.time.length; i++) expect(r.time[i]).toBeGreaterThanOrEqual(r.time[i - 1]);
+  });
+  it('oblasti bez překryvu odmítne srozumitelně, řetěz najde nejkratší', async () => {
+    const far: typeof W = [16.7, 49.199, 16.8, 49.206];
+    expect(chain([{ bbox: W }, { bbox: far }], P(0, 0), [16.75, 49.2])).toBeNull();
+    await expect(stitch([area(W), area(far)], [P(0, 0), [16.75, 49.2]], 'foot', DEFAULT_OPTIONS)).rejects.toThrow(APART);
+    expect(chain([{ bbox: W }, { bbox: E }, { bbox: [16.6085, 49.199, 16.71, 49.206] }, { bbox: far }], P(0, 0), [16.75, 49.2])).toEqual([0, 1, 2, 3]);
   });
 });

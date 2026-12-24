@@ -8,6 +8,7 @@ import { combine, joinRoutes, type Plan, type Segment } from '../core/plan';
 import { Graph, type Mode } from '../core/routing/graph';
 import type { RouteOptions } from '../core/routing/profiles';
 import { type Route, RouteError, Router } from '../core/routing/router';
+import { APART, stitch } from '../core/routing/stitch';
 import { type SearchHit, SearchIndex } from '../core/search';
 import { decodeTimetable } from '../core/transit/format';
 import { packTransit } from '../core/transit/pack';
@@ -53,7 +54,7 @@ async function withRouter<T>(pts: LonLat[], mode: Mode, fn: (r: Router) => T): P
   if (!usable.length) {
     if (all.length) throw new RouteError('Pro toto místo máš jen silniční mapu. Stáhni si podrobnou oblast.');
     const each = pts.every((q) => covering([q]).length);
-    throw new RouteError(each ? 'Body leží v různých stažených oblastech. Pro takovou trasu stáhni jednu větší, která obsahuje oba.' : 'Pro toto místo nemáš staženou mapu.');
+    throw new RouteError(each ? APART : 'Pro toto místo nemáš staženou mapu.');
   }
   let err: unknown;
   for (const p of usable) try { return fn(await routerOf(p)); } catch (e) { if (!(e instanceof RouteError)) throw e; err ??= e; }
@@ -146,6 +147,10 @@ const api = {
     try {
       return (await withRouter(a.points, a.mode, (r) => r.route(a.points, a.mode, a.options, a.alternatives))).map((route) => ({ route }));
     } catch (e) {
+      const areas = maps().filter((p) => (a.mode === 'car' ? p.header.detail !== 'main' : p.header.detail === 'full'));
+      if (e instanceof RouteError && a.points.every((q) => areas.some((p) => inBBox(p.header.bbox, q[0], q[1])))) try {
+        return [{ route: await stitch(areas.map((p) => ({ bbox: p.header.bbox, load: () => routerOf(p) })), a.points, a.mode, a.options) }];
+      } catch (e2) { if (!(e2 instanceof RouteError)) throw e2; }
       const main = a.mode === 'car' && e instanceof RouteError ? covering(a.points).find((p) => p.header.detail === 'main') : undefined;
       if (!main) throw e;
       return [await longHaul(a.points, main, a.options)];

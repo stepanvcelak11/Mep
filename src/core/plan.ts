@@ -81,5 +81,5 @@ export function joinRoutes(rs: Route[]): Route {
   });
   const dist = cumulative(coords);
   for (const m of maneuvers) m.at = dist[m.index];
-  return { mode: rs[0].mode, coords, dist, time, length: dist[dist.length - 1], duration: t, up, down, maneuvers, limits, surfaces, hasElevation: false };
+  return { mode: rs[0].mode, coords, dist, time, length: dist[dist.length - 1], duration: t, up, down, maneuvers, limits, surfaces, hasElevation: rs.every((r) => r.hasElevation) };
 }

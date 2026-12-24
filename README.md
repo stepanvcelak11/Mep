@@ -72,7 +72,7 @@ S internetem stáhne předpověď a porovná ji s tím, kde na trase v kterou ch
 ## Omezení
 
 - **Displej musí svítit.** Webová aplikace nedostává polohu na pozadí. Při navigaci a záznamu proto Mep nenechá displej zhasnout. Baterii šetří černá obrazovka (měsíček v navigaci).
-- **Trasa pro chůzi, běh a kolo musí ležet v jedné stažené oblasti.** Přes hranice oblastí navazuje jen auto.
+- **Trasa pro chůzi, běh a kolo potřebuje podrobnou mapu po celé délce.** Může jich být víc, jen se musí aspoň kousek překrývat. Na rozhraní nemusí být úplně nejkratší. Okruh a MHD se počítají v jedné oblasti.
 - **Předpověď deště** je model, ne radar. Přeháňky trefí spíš na půlhodiny než na minuty.
 - **Dopravní situaci aplikace nezná**, protože je offline. MHD jede podle řádu bez zpoždění.
 - **Jízda MHD se kreslí rovně** mezi zastávkami.
