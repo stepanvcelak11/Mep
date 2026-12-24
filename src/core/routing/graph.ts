@@ -105,22 +105,43 @@ export class Graph {
     return { cell, x0, y0, w, h, off, list };
   }
 
-  /** Souvislé části sítě pro daný druh pohybu – aby se bod nechytil na odříznutý ostrůvek. */
+  /**
+   * Části sítě, ve kterých se dá odkudkoli kamkoli i zpátky (silně souvislé komponenty, Tarjan bez rekurze).
+   * Bod se tak nechytí na odříznutý ostrůvek ani na jednosměrku, na kterou se nedá dojet.
+   */
   private components(mode: Mode) {
     const mask = mode === 'car' ? F.CAR_F | F.CAR_B : mode === 'bike' ? F.BIKE_F | F.BIKE_B : F.FOOT;
-    let c = this.comps.get(mask);
-    if (c) return { ...c, mask };
-    const root = new Uint32Array(this.nodeCount); for (let i = 0; i < root.length; i++) root[i] = i;
-    const find = (i: number) => { while (root[i] !== i) { root[i] = root[root[i]]; i = root[i]; } return i; };
-    for (let e = 0; e < this.edgeCount; e++) if (this.flags[e] & mask) { const p = find(this.a[e]), q = find(this.b[e]); if (p !== q) root[p] = q; }
-    const size = new Uint32Array(this.nodeCount); let max = 0;
-    for (let i = 0; i < root.length; i++) { root[i] = find(i); max = Math.max(max, ++size[root[i]]); }
-    c = { root, size, max }; this.comps.set(mask, c);
+    const known = this.comps.get(mask);
+    if (known) return { ...known, mask };
+    const n = this.nodeCount, { adjOff, adj } = this;
+    const root = new Uint32Array(n), size = new Uint32Array(n), low = new Uint32Array(n), order = new Uint32Array(n), next = new Uint32Array(n);
+    const stack = new Uint32Array(n), path = new Uint32Array(n), open = new Uint8Array(n);
+    let time = 0, sp = 0, max = 0;
+    for (let s = 0; s < n; s++) {
+      if (order[s]) continue;
+      let depth = 0;
+      const enter = (v: number) => { order[v] = low[v] = ++time; next[v] = adjOff[v]; stack[sp++] = v; open[v] = 1; path[depth++] = v; };
+      enter(s);
+      while (depth) {
+        const v = path[depth - 1];
+        if (next[v] < adjOff[v + 1]) {
+          const d = adj[next[v]++];
+          if (!this.allowed(d, mode)) continue;
+          const w = this.head(d);
+          if (!order[w]) enter(w); else if (open[w] && order[w] < low[v]) low[v] = order[w];
+          continue;
+        }
+        depth--;
+        if (depth) { const u = path[depth - 1]; if (low[v] < low[u]) low[u] = low[v]; }
+        if (low[v] === order[v]) { let w: number, c = 0; do { w = stack[--sp]; open[w] = 0; root[w] = v; c++; } while (w !== v); size[v] = c; if (c > max) max = c; }
+      }
+    }
+    const c = { root, size, max }; this.comps.set(mask, c);
     return { ...c, mask };
   }
 
   /** Nejbližší místo na síti dostupné pro daný režim. */
-  snap(lon: number, lat: number, mode: Mode, maxDist = this.reach): Snap | null {
+  snap(lon: number, lat: number, mode: Mode, maxDist = this.reach, skip?: Set<number>): Snap | null {
     const { cell, x0, y0, w, h, off, list } = this.grid;
     const { root, size, max, mask } = this.components(mode);
     const minSize = Math.min(200, max / 3);
@@ -134,7 +155,7 @@ export class Graph {
         const c = y * w + x;
         for (let i = off[c]; i < off[c + 1]; i++) {
           const e = list[i];
-          if (!(this.flags[e] & mask) || size[root[this.a[e]]] < minSize) continue;
+          if (!(this.flags[e] & mask) || skip?.has(e) || root[this.a[e]] !== root[this.b[e]] || size[root[this.a[e]]] < minSize) continue;
           const s = this.projectOnEdge(e, lon, lat);
           if (!best || s.dist < best.dist) best = s;
         }

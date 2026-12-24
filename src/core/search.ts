@@ -104,6 +104,9 @@ export const KIND_LABEL: Record<string, string> = {
   stop: 'Zastávka', station: 'Nádraží', hospital: 'Nemocnice', pharmacy: 'Lékárna', castle: 'Hrad', food: 'Jídlo a pití', shop: 'Obchod', atm: 'Bankomat', bikeshop: 'Servis kol', saved: 'Uložený bod',
 };
 
+/** Číslo popisné i orientační: „65“ najde „156/65“. */
+const hasHouse = (all: string[], num: string) => { const exact = all.findIndex((h) => h.toLowerCase() === num); return exact >= 0 ? exact : all.findIndex((h) => h.toLowerCase().split('/').includes(num)); };
+
 export class SearchIndex {
   private folded: string[];
   private cityFolded: string[];
@@ -136,7 +139,7 @@ export class SearchIndex {
       }
       if (!ok) continue;
       s += RANK[d.k[i]] ?? 5;
-      if (num && d.a[i]) s -= 3;
+      if (num && d.a[i]) s -= hasHouse(d.a[i].h, num) >= 0 ? 6 : 1;
       if (near) s += Math.log2(1 + distance(near[0], near[1], d.x[i] / 1e5, d.y[i] / 1e5) / 1000) * 0.6;
       found.push({ i, s });
     }
@@ -145,7 +148,7 @@ export class SearchIndex {
     for (const { i } of found) {
       const lon = d.x[i] / 1e5, lat = d.y[i] / 1e5, context = d.cities[d.c[i]];
       const a = num ? d.a[i] : undefined;
-      const j = a ? a.h.findIndex((h) => { const l = h.toLowerCase(); return l === num || l.split('/').includes(num); }) : -1;
+      const j = a ? hasHouse(a.h, num) : -1;
       if (a && j >= 0) out.push({ name: `${d.n[i]} ${a.h[j]}`, kind: 'address', context, lon: lon + a.x[j] / 1e5, lat: lat + a.y[j] / 1e5 });
       else out.push({ name: d.n[i] || KIND_LABEL[d.k[i]], kind: d.k[i], context, lon, lat });
       if (out.length >= limit) break;

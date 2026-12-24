@@ -155,8 +155,9 @@ export function StatsSheet() {
   );
 }
 
-/** Nejbližší naplánovaná cesta na úvodní obrazovce, den předem až dvě hodiny po termínu. */
+/** Nejbližší naplánovaná cesta na úvodní obrazovce, dnešní a zítřejší, zmizí dvě hodiny po termínu. */
 export function NextTrip() {
-  const now = S.clock.value, i = S.items.value.filter((x) => x.plannedAt && x.plannedAt > now - 7200000 && x.plannedAt < now + 86400000).sort((a, b) => a.plannedAt! - b.plannedAt!)[0];
+  const now = S.clock.value, end = new Date(now).setHours(48, 0, 0, 0);
+  const i = S.items.value.filter((x) => x.plannedAt && x.plannedAt > now - 7200000 && x.plannedAt < end).sort((a, b) => a.plannedAt! - b.plannedAt!)[0];
   return i ? <button type="button" class="nexttrip" onClick={() => openItem(i.id)}><Icon n={i.mode} size={22} /><span><b>{i.name}</b><small>{whenText(i.plannedAt!, now)} · {km(i.length)}</small></span></button> : null;
 }

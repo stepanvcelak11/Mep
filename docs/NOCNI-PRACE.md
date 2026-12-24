@@ -15,6 +15,8 @@
 - 25. 12. Přístupnost: kontrast v pořádku ve všech motivech, opravené zalamování čísel a hlášky přes údaje navigace
 - 25. 12. Baterie: mapa se při stání a se zhasnutým displejem nepřekresluje
 - 25. 12. „Co je poblízku“: nejbližší voda, WC, jídlo, obchod, lékárna, zastávka a další, offline
+- 25. 12. Zkouška na skutečných mapách Česka: opraveno hledání trasy k ulicím, kam se nesmí odbočit, adresy podle orientačního čísla jsou první, čitelnější mapa města pro chůzi
+- 25. 12. Aplikace se nasazuje za pár minut, mapy se staví zvlášť
 
 ## Na řadě
 1. Zkušební projekce celé cesty: navigace s hlasem od startu do cíle na skutečné trase

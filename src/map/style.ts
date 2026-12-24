@@ -78,8 +78,10 @@ function level(src: Detail, p: Palette, { mode, layers: on, theme }: StyleInput)
   if (on.paths) {
     const k = sun ? 1.5 : 1;
     add({ id: 'track', type: 'line', 'source-layer': 'road', minzoom: 11, filter: is('k', 'track'), layout: { 'line-cap': 'butt' }, paint: { 'line-color': p.track, 'line-width': zoom(11, 0.5 * k, 14, 1.5 * k, 18, 4 * k), 'line-dasharray': [6, 1.5] } });
-    add({ id: 'foot', type: 'line', 'source-layer': 'road', minzoom: 12, filter: is('k', 'path', 'footway', 'bridleway'), paint: { 'line-color': ['match', ['get', 'k'], 'footway', p.track, p.path], 'line-width': zoom(12, 0.6 * k, 14, 1.3 * k, 18, 3.4 * k), 'line-dasharray': [3, 1.6] } });
-    add({ id: 'steps', type: 'line', 'source-layer': 'road', minzoom: 14, filter: is('k', 'steps'), paint: { 'line-color': p.path, 'line-width': zoom(14, 2, 18, 7), 'line-dasharray': [0.5, 0.4] } });
+    add({ id: 'foot', type: 'line', 'source-layer': 'road', minzoom: 12, filter: is('k', 'path', 'footway', 'bridleway'), paint: { 'line-color': ['match', ['get', 'k'], 'footway', p.track, p.path], 'line-width': zoom(12, 0.6 * k, 14, 1.3 * k, 18, 3.4 * k), 'line-dasharray': [3, 1.6],
+      // Městské chodníky lemují každou ulici. Dokud není mapa hodně zblízka, mají být jen naznačené.
+      'line-opacity': sun ? 1 : zoom(13, ['match', ['get', 'k'], 'footway', 0.3, 1], 15, ['match', ['get', 'k'], 'footway', 0.45, 1], 17, 1) } });
+    add({ id: 'steps', type: 'line', 'source-layer': 'road', minzoom: 15, filter: is('k', 'steps'), paint: { 'line-color': p.path, 'line-width': zoom(14, 2, 18, 7), 'line-dasharray': [0.5, 0.4] } });
     add({ id: 'cycle', type: 'line', 'source-layer': 'road', minzoom: 11, filter: is('k', 'cycleway'), paint: { 'line-color': p.cycle, 'line-width': zoom(11, 0.8 * k, 14, (mode === 'bike' ? 2.6 : 1.5) * k, 18, 4 * k) } });
   }
   if (on.trails) add({ id: 'trail', type: 'line', 'source-layer': 'trail', minzoom: 11, layout: { 'line-join': 'round' }, paint: {
@@ -101,7 +103,8 @@ function level(src: Detail, p: Palette, { mode, layers: on, theme }: StyleInput)
       'icon-image': ['concat', 'poi-', ['get', 'k']], 'icon-size': linear(12, 0.65, 16, sun ? 1.1 : 0.9), 'icon-padding': 1, 'text-optional': true,
       'text-field': ['step', ['zoom'], '', 14, ['case', ['>', ['coalesce', ['get', 'e'], 0], 0], ['concat', ['coalesce', ['get', 'n'], ''], '\n', ['to-string', ['get', 'e']], ' m'], ['coalesce', ['get', 'n'], '']]],
       'text-font': REG, 'text-size': 11, 'text-anchor': 'top', 'text-offset': [0, 0.9], 'text-max-width': 8 }, paint: { 'text-color': p.text, ...halo } }); };
-    poi('poi', 14.5, kinds.filter((k) => !early.includes(k)));
+    poi('poi-small', 16, kinds.filter((k) => k === 'bench')); // pod ostatními, ať jim neberou místo
+    poi('poi', 14.5, kinds.filter((k) => k !== 'bench' && !early.includes(k)));
     poi('poi-top', 12, kinds.filter((k) => early.includes(k)));
   }
   add({ id: 'water-name', type: 'symbol', 'source-layer': 'water', minzoom: 12, filter: ['has', 'n'], layout: { 'text-field': ['get', 'n'], 'text-font': ITA, 'text-size': 11, 'text-max-width': 6 }, paint: { 'text-color': p.waterText, ...halo } });

@@ -43,6 +43,23 @@ describe('router', () => {
     expect(rt.route(back, 'foot', DEFAULT_OPTIONS)[0].length).toBeCloseTo(straight, 0);
     expect(rt.route(back, 'car', DEFAULT_OPTIONS)[0].length).toBeGreaterThan(straight + 200);
   });
+  it('start ani cíl se nechytí na jednosměrku, ze které nebo na kterou se nedá dojet', () => {
+    // Slepý jednosměrný nájezd hned vedle ulice: do něj se nedá dostat, jen z něj vyjet.
+    const rt = grid((d) => { d.addNode(900, 16.6 - 0.002, 49.2 + 0.0002); d.ways.push({ id: 900, refs: [900, 1], tags: { highway: 'residential', oneway: 'yes' } }); });
+    const at: [number, number] = [16.6 - 0.0018, 49.2 + 0.00018];
+    expect(rt.route([P(5, 5), at], 'car', DEFAULT_OPTIONS)[0].length).toBeGreaterThan(900);
+    expect(rt.route([at, P(5, 5)], 'car', DEFAULT_OPTIONS)[0].length).toBeGreaterThan(900);
+    expect(near(rt.route([P(5, 5), at], 'foot', DEFAULT_OPTIONS)[0].coords.at(-1)!, at)).toBeLessThan(5); // pěšky klidně
+  });
+  it('cíl v ulici, kam se smí jen zakázaným odbočením, nahradí nejbližší jinou', () => {
+    const rt = grid((d) => {
+      d.addNode(900, 16.6 - 0.002, 49.2); d.ways.push({ id: 900, refs: [1, 900], tags: { highway: 'residential' } });
+      for (const [i, from] of [100, 200].entries()) d.relations.push({ id: i + 1, tags: { type: 'restriction', restriction: 'no_right_turn' }, members: [{ type: 'w', ref: from, role: 'from' }, { type: 'n', ref: 1, role: 'via' }, { type: 'w', ref: 900, role: 'to' }] });
+    });
+    const at: [number, number] = [16.6 - 0.0015, 49.2];
+    expect(near(rt.route([P(5, 5), at], 'car', DEFAULT_OPTIONS)[0].coords.at(-1)!, P(0, 0))).toBeLessThan(3);
+    expect(near(rt.route([P(5, 5), at], 'foot', DEFAULT_OPTIONS)[0].coords.at(-1)!, at)).toBeLessThan(3);
+  });
   it('auto respektuje zákaz odbočení', () => {
     // Vodorovná 0 -> Svislá 2 vlevo je zakázaná v uzlu (0,2).
     const ban = (d: OsmData) => d.relations.push({ id: 1, tags: { type: 'restriction', restriction: 'no_left_turn' }, members: [{ type: 'w', ref: 100, role: 'from' }, { type: 'n', ref: 3, role: 'via' }, { type: 'w', ref: 202, role: 'to' }] });

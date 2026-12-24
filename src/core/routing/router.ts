@@ -55,6 +55,8 @@ const NONE = 0xffffffff;
 export class Router {
   private dist: Float32Array; private prev: Uint32Array; private stamp: Uint32Array; private done: Uint32Array; private run = 0;
   private heap = new Heap();
+  /** Kolik hran prošlo poslední hledání; málo = uvázl už start. */
+  private settled = 0;
   constructor(readonly g: Graph, private dem: Dem | null) {
     const n = g.edgeCount * 2;
     this.dist = new Float32Array(n); this.prev = new Uint32Array(n); this.stamp = new Uint32Array(n); this.done = new Uint32Array(n);
@@ -94,7 +96,7 @@ export class Router {
   private search(s: Snap, t: Snap, p: Profile, penalty?: Map<number, number>): Piece[] | null {
     const { g, heap } = this;
     const cost = penalty?.size ? (d: number) => p.cost(d) * (penalty.get(d >> 1) ?? 1) : p.cost;
-    this.run++; heap.clear();
+    this.run++; heap.clear(); this.settled = 0;
     const h = (d: number) => { const v = g.head(d); return distance(g.nx[v] / 1e6, g.ny[v] / 1e6, t.lon, t.lat) * p.minCost; };
     /** Podíl hrany od začátku (ve směru d) po cíl. */
     const goal = (d: number) => (d & 1 ? 1 - t.frac : t.frac);
@@ -110,7 +112,7 @@ export class Router {
     while (heap.n && heap.top() < best) {
       const d = heap.pop();
       if (this.done[d] === this.run) continue;
-      this.done[d] = this.run;
+      this.done[d] = this.run; this.settled++;
       const v = g.head(d), base = this.dist[d];
       for (let i = g.adjOff[v]; i < g.adjOff[v + 1]; i++) {
         const o = g.adj[i];
@@ -139,10 +141,19 @@ export class Router {
     });
   }
 
-  private through(snaps: Snap[], p: Profile, penalty?: Map<number, number>): Piece[] {
+  private through(snaps: Snap[], points: LonLat[], p: Profile, penalty?: Map<number, number>): Piece[] {
     const all: Piece[] = [];
     for (let i = 1; i < snaps.length; i++) {
-      const leg = this.search(snaps[i - 1], snaps[i], p, penalty);
+      let leg = this.search(snaps[i - 1], snaps[i], p, penalty);
+      // Zákazy odbočení umí odříznout i ulici, která je jinak součástí sítě. Zkusit nejbližší jinou.
+      const skip = new Set<number>();
+      for (let tries = 0; !leg && tries < 5; tries++) {
+        const k = this.settled < Math.min(500, this.g.edgeCount / 2) && i === 1 ? 0 : i, at = points[k];
+        skip.add(snaps[k].edge);
+        const other = this.g.snap(at[0], at[1], p.mode, 600, skip);
+        if (!other) break;
+        snaps[k] = other; leg = this.search(snaps[i - 1], snaps[i], p, penalty);
+      }
       if (!leg) throw new RouteError('Mezi body nevede žádná průchozí cesta.');
       all.push(...leg);
     }
@@ -152,13 +163,13 @@ export class Router {
   /** Hlavní trasa a až dvě rozumně odlišné alternativy. */
   route(points: LonLat[], mode: Mode, o: RouteOptions, alternatives = 0): Route[] {
     const p = makeProfile(this.g, mode, o), snaps = this.snapAll(points, mode);
-    const first = this.through(snaps, p);
+    const first = this.through(snaps, points, p);
     const found = [first];
     const penalty = new Map<number, number>();
     const time = (ps: Piece[]) => ps.reduce((s, x) => s + p.time(x.d) * (x.to - x.from), 0);
     for (let tries = 0; tries < alternatives * 2 && found.length <= alternatives; tries++) {
       for (const x of found[found.length - 1]) penalty.set(x.d >> 1, (penalty.get(x.d >> 1) ?? 1) * 1.5);
-      const alt = this.through(snaps, p, penalty);
+      const alt = this.through(snaps, points, p, penalty);
       const distinct = found.every((f) => {
         const s = new Set(f.map((x) => x.d >> 1));
         let same = 0, all = 0;
