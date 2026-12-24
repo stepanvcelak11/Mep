@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-${{ github.ref }}${{ inputs.quick && '-quick' || '' }}
+  group: nasazeni-${{ github.ref }}${{ inputs.quick && '-quick' || '' }}
   cancel-in-progress: false # stahování Evropy trvá dlouho, další push ho nesmí zahodit
 
 jobs:
