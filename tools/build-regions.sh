@@ -6,8 +6,13 @@ src=$1 out=$2 tmp=$(mktemp -d)
 mkdir -p "$out"
 regions=packs/regions.json
 
-jq '{directory: $d, extracts: [.[] | select(.detail == "full") | {output: (.id + ".osm.pbf"), bbox: .bbox}]}' --arg d "$tmp" $regions > "$tmp/extracts.json"
-osmium extract --config "$tmp/extracts.json" --strategy smart --option types=multipolygon --overwrite "$src"
+# Osmium si pro každý výřez drží bitmapu všech uzlů planety, deset najednou se do 16 GB nevejde. Proto po dvou.
+n=$(jq '[.[] | select(.detail == "full")] | length' $regions)
+for ((i = 0; i < n; i += 2)); do
+  jq --arg d "$tmp" --argjson i "$i" '{directory: $d, extracts: ([.[] | select(.detail == "full") | {output: (.id + ".osm.pbf"), bbox: .bbox}] | .[$i:$i + 2])}' $regions > "$tmp/extracts.json"
+  osmium extract --config "$tmp/extracts.json" --strategy smart --option types=multipolygon --overwrite "$src"
+  echo "výřezy $((i + 1))–$((i + 2 > n ? n : i + 2)) z $n, volná paměť $(free -m | awk '/Mem/{print $7}') MB"
+done
 osmium tags-filter "$src" -o "$tmp/roads.osm.pbf" --overwrite \
   w/highway=motorway,motorway_link,trunk,trunk_link,primary,primary_link,secondary,secondary_link,tertiary,tertiary_link,unclassified \
   w/route=ferry w/waterway=river nwr/natural=water nwr/landuse=forest,residential n/place r/type=restriction

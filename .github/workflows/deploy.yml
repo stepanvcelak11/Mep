@@ -51,6 +51,8 @@ jobs:
         with: { node-version: 22, cache: npm }
       - if: steps.cache.outputs.cache-hit != 'true'
         run: |
+          # Odkládací prostor: při špičce radši zpomalit než přijít o celý běh.
+          sudo fallocate -l 12G /swap-mep && sudo chmod 600 /swap-mep && sudo mkswap /swap-mep > /dev/null && sudo swapon /swap-mep && free -m
           sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool jq
           npm ci
           curl -fsSL --retry 4 -o cz.osm.pbf https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf
@@ -129,11 +131,14 @@ jobs:
         with: { pattern: eu-*, path: parts, merge-multiple: true }
       - if: steps.cache.outputs.cache-hit != 'true'
         run: |
+          # Odkládací prostor: při špičce radši zpomalit než přijít o celý běh.
+          sudo fallocate -l 12G /swap-mep && sudo chmod 600 /swap-mep && sudo mkswap /swap-mep > /dev/null && sudo swapon /swap-mep && free -m
           npm ci
           sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool
           osmium merge parts/*.osm.pbf -o europe.osm.pbf && ls -lh parts europe.osm.pbf && rm -rf parts
           jq -r '.[] | select(.detail == "main") | [.id, (.bbox | map(tostring) | join(",")), .name] | @tsv' packs/regions.json |
           while IFS=$'\t' read -r id bbox name; do npx tsx tools/build-pack.ts --in europe.osm.pbf --id "$id" --name "$name" --detail main --bbox="$bbox" --out out < /dev/null; done
+          free -m
       - run: ls -lh out
       - uses: actions/upload-artifact@v4
         timeout-minutes: 10
