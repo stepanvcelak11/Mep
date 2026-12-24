@@ -35,6 +35,14 @@ export function timeAt(r: Pick<Route, 'dist' | 'time'>, along: number): number {
   return r.time[lo] + (d ? ((along - r.dist[lo]) / d) * (r.time[hi] - r.time[lo]) : 0);
 }
 
+/** Kdy a na kterém metru trasy se setmí (půl hodiny po západu); null = dojdeš za světla nebo vyrážíš už potmě. */
+export function duskOn(r: Pick<Route, 'coords' | 'dist' | 'time' | 'duration'>, start: number): { time: number; along: number } | null {
+  const s = sunTimes(start, r.coords[0][0], r.coords[0][1]), dark = (s?.set ?? 0) + 1800000;
+  if (!s || start < s.rise - 1800000 || start >= dark || start + r.duration * 1000 <= dark) return null;
+  const i = r.time.findIndex((t) => start + t * 1000 >= dark);
+  return { time: dark, along: r.dist[Math.max(0, i)] };
+}
+
 /** Východ a západ slunce (UTC ms), přesnost ~1 min; polární den/noc → null. */
 export function sunTimes(date: number, lon: number, lat: number): { rise: number; set: number } | null {
   const R = Math.PI / 180, J = date / 86400000 + 2440587.5, n = Math.round(J - 2451545 - 0.0009 + lon / 360);

@@ -9,10 +9,11 @@
 - 24. 12. Vzdálenost u naposledy hledaných míst se počítá od aktuální polohy
 - 25. 12. Trasa přes víc stažených oblastí, které se překrývají
 - 25. 12. Stavba českých map se vejde do paměti (výřezy po dvou)
+- 25. 12. Do hledání jde vložit odkaz z Mapy.com, Google, Apple nebo OSM i souřadnice ve všech běžných tvarech
+- 25. 12. Upozornění, že tě cestou zastihne tma
 
 ## Na řadě
-2. Kontrola výkonu na velké oblasti (hledání, trasa, paměť)
-3. Kontrola přístupnosti: čtečka, velké písmo, kontrast ve všech motivech
-4. Baterie: řidší překreslování mapy při stání
-5. Upozornění na soumrak na dlouhé trase
-6. Otevření odkazu `geo:` a adres z jiných map vložených do hledání
+1. Kontrola výkonu na velké oblasti (hledání, trasa, paměť)
+2. Kontrola přístupnosti: čtečka, velké písmo, kontrast ve všech motivech
+3. Baterie: řidší překreslování mapy při stání
+4. První spuštění: krátké vysvětlení, co kde stáhnout

@@ -6,6 +6,8 @@ import { hm, km, mins, MODE, pace, stopwatch } from '../app/format';
 import { exportItem, itemToPlan, patchItem, removeItem, share } from '../app/library';
 import { startNav } from '../app/navigation';
 import * as S from '../app/state';
+import { duskOn } from '../core/tracker';
+import type { Route } from '../core/routing/router';
 import { trip } from '../app/weather';
 import { fit, scrub } from '../map/mapview';
 import { Btn, Elevation, Icon, Seg, Sheet } from './bits';
@@ -45,6 +47,12 @@ function SpeedChart({ speeds, length, mode, avg, coords, starts }: { speeds: num
   );
 }
 
+/** Upozorní, když tě cestou pěšky, během nebo na kole zastihne tma. */
+export function DuskNote({ route, at }: { route: Route; at: number }) {
+  const d = route.mode === 'car' ? null : duskOn(route, at);
+  return d ? <p class="wx dusk"><Icon n="moon" size={24} /><span>Setmí se v {hm(d.time)}, to budeš {d.along < 500 ? 'na začátku' : `na ${km(d.along)}`}. Vezmi si světlo.</span></p> : null;
+}
+
 export function ItemSheet() {
   const i = S.items.value.find((x) => x.id === S.itemId.value), [p, setP] = useState<Plan | null>(null);
   useEffect(() => { setP(null); if (i && i.kind !== 'overlay') void itemToPlan(i).then(setP, () => {}); }, [i?.id]);
@@ -72,6 +80,7 @@ export function ItemSheet() {
         {planned ? <>
           <label class="when"><span>Vyrazím</span><input type="datetime-local" value={local(planned)} onChange={(e) => { const v = Date.parse(e.currentTarget.value); if (Number.isFinite(v)) setPlan(v); }} /></label>
           <WxTrip />
+          {p && <DuskNote route={p.route} at={planned} />}
           <div class="row"><Btn icon="cal" onClick={toCalendar}>Připomenout v kalendáři</Btn><Btn onClick={() => setPlan(null)}>Zrušit termín</Btn></div>
         </> : <div class="row"><Btn icon="cal" onClick={() => setPlan(dflt())}>Vybrat den a čas</Btn></div>}
       </>}

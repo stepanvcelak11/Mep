@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseGpx, writeGpx } from '../src/core/gpx';
 import { joinRoutes, routeFromCoords } from '../src/core/plan';
-import { matchRoute, sunTimes, timeAt } from '../src/core/tracker';
+import { duskOn, matchRoute, sunTimes, timeAt } from '../src/core/tracker';
 import { classifyRoad, F } from '../src/core/tags';
 
 describe('GPX', () => {
@@ -43,4 +43,12 @@ it('přístup na cesty', () => {
   expect(f({ highway: 'footway', bicycle: 'yes' }) & F.BIKE_F).toBe(F.BIKE_F);
   expect(f({ highway: 'service', access: 'no', foot: 'yes' }) & F.FOOT).toBe(F.FOOT);
   expect(f({ route: 'ferry', motor_vehicle: 'yes' }) & F.CAR_B).toBe(F.CAR_B);
+});
+
+it('soumrak cestou', () => {
+  const noon = Date.UTC(2026, 11, 24, 12), r = { coords: [[16.6, 49.2, 0], [16.7, 49.2, 0]] as [number, number, number][], dist: [0, 10000], time: [0, 7200], duration: 7200 };
+  const long = { ...r, dist: [0, 5000, 10000], time: [0, 9000, 18000], duration: 18000 };
+  expect(duskOn(r, noon)).toBeNull(); // hotovo za světla
+  const d = duskOn(long, noon)!; expect(d.along).toBe(10000); expect(new Date(d.time).getUTCHours()).toBe(15);
+  expect(duskOn(long, noon + 8 * 3600000)).toBeNull(); // vyráží už potmě
 });

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Plan } from '../core/plan';
 import { vehicleName } from '../core/plan';
 import type { Mode } from '../core/routing/graph';
+import { parseCoords } from '../core/coords';
 import { KIND_LABEL, type SearchHit } from '../core/search';
 import { bboxArea, bboxAround, bboxContains, distance, inBBox } from '../core/geo';
 import { dayTime, hm, km, latLon, mb, mins, MODE } from '../app/format';
@@ -12,7 +13,7 @@ import { startNav } from '../app/navigation';
 import { buildArea, downloadPack, removePack } from '../app/packs';
 import { clearPlan, findLoops, ME, planFrom, planTo, resolved, setStop } from '../app/planner';
 import { clearStand, corrected, standHere, startGps } from '../app/gps';
-import { openItem, whenText } from './trips';
+import { DuskNote, openItem, whenText } from './trips';
 import { WxNote } from './wx';
 import { startRec, stopRec } from '../app/recorder';
 import * as S from '../app/state';
@@ -33,9 +34,9 @@ export function Search() {
   useEffect(() => { input.current?.focus(); }, []);
   useEffect(() => {
     const my = ++last.current;
-    // Souřadnice „49.195, 16.608“ jdou vložit přímo.
-    const c = /^\s*(-?\d{1,2}[.,]\d+)\s*[°N]*[,;\s]\s*(-?\d{1,3}[.,]\d+)/.exec(q);
-    if (c) { const [lat, lon] = [c[1], c[2]].map((v) => +v.replace(',', '.')); setHits([{ name: latLon(lat, lon), kind: 'saved', context: 'Souřadnice', lon, lat }]); return; }
+    // Souřadnice i odkaz z jiné mapy jdou vložit přímo.
+    const c = parseCoords(q);
+    if (c) { const [lat, lon] = c; setHits([{ name: latLon(lat, lon), kind: 'saved', context: /\/\/|geo:/.test(q) ? 'Místo z odkazu' : 'Souřadnice', lon, lat }]); return; }
     if (q.trim().length < 2) { setHits([]); return; }
     setBusy(true);
     const t = setTimeout(async () => {
@@ -62,10 +63,11 @@ export function Search() {
         {target >= 0 && !q && <li><button type="button" onClick={() => { S.panel.value = 'plan'; pickOnMap.value = target; S.say('Klepni na místo v mapě'); }}><Icon n="pin" /><span>Vybrat na mapě</span></button></li>}
         {!q && ROLES.map(([r, t]) => { const p = S.points.value.find((x) => x.role === r); return p ? <li key={r}><button type="button" onClick={() => choose(p)}><Icon n={r} /><span>{t}</span>{S.gps.value && <em>{km(distance(S.gps.value.lon, S.gps.value.lat, p.lon, p.lat))}</em>}</button></li> : null; })}
         {saved.filter((p) => q || !p.role).slice(0, 5).map((p) => <li key={p.id}><button type="button" onClick={() => choose(p)}><Icon n="star" /><span>{p.name}<small>Uložený bod</small></span></button></li>)}
-        {(q.trim().length < 2 ? S.recent.value : hits).map((h) => <li key={`${h.name}${h.lon}`}><button type="button" onClick={() => choose(h, h)}><Icon n={ICON[h.kind] ?? 'pin'} /><span>{h.name}<small>{[KIND_LABEL[h.kind], h.context !== h.name && h.context].filter(Boolean).join(', ')}</small></span>{h.dist !== undefined && <em>{km(q.trim().length < 2 ? distance(...S.nearHere(), h.lon, h.lat) : h.dist)}</em>}</button></li>)}
+        {(q.trim().length < 2 ? S.recent.value : hits).map((h) => <li key={`${h.name}${h.lon}`}><button type="button" onClick={() => choose(h, h)}><Icon n={ICON[h.kind] ?? 'pin'} /><span>{h.name}<small>{[h.kind !== 'saved' && KIND_LABEL[h.kind], h.context !== h.name && h.context].filter(Boolean).join(', ')}</small></span>{h.dist !== undefined && <em>{km(q.trim().length < 2 ? distance(...S.nearHere(), h.lon, h.lat) : h.dist)}</em>}</button></li>)}
       </ul>
       {q.trim().length > 1 && !hits.length && !busy && !saved.length && (noMaps
         ? <div class="empty"><p>Hledá se v mapách uložených v telefonu a zatím tu žádná není.</p><Btn class="primary" icon="download" onClick={go('maps')}>Stáhnout mapu</Btn></div>
+        : /https?:/.test(q) ? <div class="empty"><p>V tomhle odkazu souřadnice nejsou. Zkrácené odkazy nejdřív otevři a zkopíruj celou adresu.</p></div>
         : <div class="empty"><p>„{q}“ ve stažených mapách není. Zkus kratší název, nebo stáhni oblast, kde to leží.</p></div>)}
     </div>
   );
@@ -175,6 +177,7 @@ export function PlanSheet() {
         <div class={`cards ${S.planBusy.value ? 'stale' : ''}`} role="radiogroup" aria-label="Návrhy tras">{S.plans.value.map((q, i) => <PlanCard key={i} p={q} i={i} />)}</div>
         {p.notice && <p class="note">{p.notice}</p>}
         <WxNote bad={false} />
+        <DuskNote route={p.route} at={S.departAt.value ?? S.clock.value} />
         {p.transit ? <TransitSteps p={p} /> : <Elevation route={p.route} />}
         {S.gps.value && !p.transit && <p class="meta">Příjezd kolem {hm(S.clock.value + p.route.duration * 1000)}</p>}
       </>}
