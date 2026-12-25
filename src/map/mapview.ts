@@ -63,7 +63,7 @@ export function createMap(el: HTMLElement, onTap: (lon: number, lat: number, nam
   const levels = computed(() => LEVELS.map((l) => l.id).filter((id) => webMap.value || packs.value.some((p) => p.header.kind === 'map' && (p.header.detail ?? 'full') === id)));
   const version = computed(() => packs.value.map((p) => p.header.created).join().replace(/\D/g, '').slice(-24) + `-${reload.value}`);
   const compose = () => {
-    const s = buildStyle({ theme: theme.value, mode: mode.value, layers: layers.value, levels: levels.value, version: version.value, accent: settings.value.look.ways ? accent.value : undefined });
+    const s = buildStyle({ theme: theme.value, mode: mode.value, layers: layers.value, levels: levels.value, version: version.value, accent: settings.value.look.ways ? accent.value : undefined, custom: settings.value.look.accent !== 'mode' });
     for (const [id, d] of Object.entries(data)) s.sources[id] = { type: 'geojson', data: d };
     s.layers.push(...overlays(readable(accent.value, theme.value === 'night' ? '#14191b' : '#f3f4ee', 2.2), puckColor.value, theme.value === 'night', theme.value === 'sun' ? 1.3 : 1));
     return s;

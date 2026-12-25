@@ -64,7 +64,7 @@ S internetem stáhne předpověď a porovná ji s tím, kde na trase v kterou ch
 - **Stopař:** Menu → **Zaznamenat trasu**. Nahrává cestu, vzdálenost, čas v pohybu, tempo a převýšení. Po uložení ukáže výškový profil, rychlost po trase, jednotlivé kilometry a zastávky.
 - **Výpadky GPS:** když telefon v kapse přestane posílat polohu, zůstane v záznamu rovná čára. Po uložení ji jedním klepnutím doplníš cestou ze stažené mapy, původní záznam jde kdykoli vrátit.
 - **Trasy na příště:** naplánovanou trasu uložíš hvězdičkou. Později ji upravíš, vybereš den a čas, uvidíš předpověď na ten den a připomínku si přidáš do kalendáře telefonu. Den předem se trasa ukáže na úvodní obrazovce.
-- **Cesty v barvě režimu:** pěšky a při běhu svítí pěšiny, na kole cyklostezky a polní cesty, v autě dálnice. Vypneš to ve **Vzhledu → Zvýraznit cesty pro režim**.
+- **Cesty v barvě režimu:** pěšky a při běhu vystoupí pěšiny klidnou hnědou, na kole cyklostezky zeleně, v autě dálnice modře. Vypneš to ve **Vzhledu → Zvýraznit cesty pro režim**.
 - **Bez mapy a s překlepy:** města Evropy a obce Česka najdeš i bez stažené mapy a rovnou si stáhneš jejich okolí. Hledání odpustí jedno až dvě špatná písmena.
 - **V MHD:** navigace odpočítává zastávky a před výstupem řekne „Příští zastávka… Tam vystupte.“ Cestou na zastávku ukazuje, za kolik minut to jede, a když ti spoj ujede, najde další.
 - **Trasy odjinud:** Menu → **Nahrát soubor** vezme GPX, KML, KMZ, TCX i GeoJSON.

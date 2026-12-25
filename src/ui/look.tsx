@@ -62,7 +62,7 @@ export function LookSheet() {
       <Swatches label="Barva aplikace" value={look.accent} set={(c) => S.setLook({ accent: c })} first={['mode', 'Podle pohybu']} />
       <Seg label="Tvar panelů" value={look.corners} options={[['round', 'Kulaté'], ['soft', 'Mírné'], ['sharp', 'Hranaté']]} set={(corners) => S.setLook({ corners })} />
       <Seg label="Den a noc" value={theme} options={[['auto', 'Auto'], ['day', 'Den'], ['night', 'Noc'], ['sun', 'Slunce']]} set={(t) => S.set({ theme: t })} />
-      <Switch label="Zvýraznit cesty pro režim" hint="pěšiny, cyklostezky nebo dálnice v hlavní barvě" on={look.ways} set={(ways) => S.setLook({ ways })} />
+      <Switch label="Zvýraznit cesty pro režim" hint="pěšiny pro chůzi, cyklostezky pro kolo, dálnice pro auto" on={look.ways} set={(ways) => S.setLook({ ways })} />
       <Switch label="Podbarvit panely" hint="jemný nádech zvolené barvy" on={look.tint} set={(tint) => S.setLook({ tint })} />
       <Switch label="Větší písmo" on={look.big} set={(big) => S.setLook({ big })} />
       <div class="row"><Btn icon="refresh" onClick={() => { S.set({ look: base, puck: dot }); setOwn(dot.emoji); }}>Vrátit původní vzhled</Btn></div>
