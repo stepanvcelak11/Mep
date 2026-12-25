@@ -167,9 +167,13 @@ function pointInRing([x, y]: Position, ring: Position[]) {
   return inside;
 }
 
-export function buildTiles(features: Record<Layer, Feature[]>, bbox: BBox, maxZoom: number, onProgress?: (f: number) => void): Uint8Array {
+/** Dlaždice (MVT) s vrstvami `layers`, klíč „z/x/y“. */
+export interface Backdrop { layers: readonly string[]; tiles: Map<string, Uint8Array> }
+
+export function buildTiles(features: Record<Layer, Feature[]>, bbox: BBox, maxZoom: number, onProgress?: (f: number) => void, back?: Backdrop): Uint8Array {
   const pm = new PmtilesWriter();
   const minZoom = 5;
+  if (back) for (const l of LAYERS) if (back.layers.includes(l)) features[l] = [];
   LAYERS.forEach((l) => { features[l] = features[l].filter((f) => bboxIntersects(featureBounds(f.geometry), bbox)); });
   const index = LAYERS.map((l) => features[l].length ? [l, new GeoJSONVT({ type: 'FeatureCollection', features: features[l] }, {
     maxZoom, indexMaxZoom: maxZoom, indexMaxPoints: 0, extent: 4096, buffer: l === 'place' || l === 'poi' || l === 'house' ? 0 : l === 'building' ? 16 : 80, tolerance: l === 'contour' ? 6 : l === 'building' ? 1.5 : 3,
@@ -187,7 +191,10 @@ export function buildTiles(features: Record<Layer, Feature[]>, bbox: BBox, maxZo
           .map((f) => { const { _z, ...tags } = f.tags as Props; void _z; return { ...f, id: undefined, tags }; });
         if (fs?.length) layers[name] = { features: fs as never[] };
       }
-      if (Object.keys(layers).length) pm.add(z, x, y, fromGeojsonVt(layers, { version: 2, extent: 4096 }));
+      const under = back?.tiles.get(`${z}/${x}/${y}`), over = Object.keys(layers).length ? fromGeojsonVt(layers, { version: 2, extent: 4096 }) : null;
+      // Dlaždice je jen řada vrstev za sebou; dokud se názvy neopakují, stačí je spojit.
+      if (under?.length && over) { const t = new Uint8Array(under.length + over.length); t.set(under); t.set(over, under.length); pm.add(z, x, y, t); }
+      else if (over || under?.length) pm.add(z, x, y, (over ?? under)!);
       if (++done % 50 === 0) onProgress?.(done / total);
     }
   }

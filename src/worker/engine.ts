@@ -1,8 +1,10 @@
 /// <reference lib="webworker" />
 import { buildPack } from '../core/builder';
+import type { Backdrop } from '../core/builder/tiles';
+import { BACKDROP, fromOpenMapTiles, planetTile } from '../map/openmap';
 import { type PackHeader, Pack } from '../core/container';
 import { Dem } from '../core/dem';
-import { type BBox, bboxArea, distance, inBBox, type LonLat, splitBBox } from '../core/geo';
+import { type BBox, bboxArea, distance, inBBox, latToTile, lonToTile, type LonLat, splitBBox } from '../core/geo';
 import { overpassReader } from '../core/osm';
 import { combine, joinRoutes, type Plan, type Segment } from '../core/plan';
 import { Graph, type Mode } from '../core/routing/graph';
@@ -131,6 +133,20 @@ async function searchable(q: string, near: LonLat | null): Promise<Pack[]> {
   return [...pick, ...maps().filter((p) => !f.includes(p))];
 }
 
+/** Krajina, voda a domy vybrané oblasti z hotových dlaždic. Po osmi najednou, ať to server ani telefon nezahltí. */
+async function landscape(b: BBox, onProgress: (f: number) => void): Promise<Backdrop> {
+  const todo: [number, number, number][] = [], tiles = new Map<string, Uint8Array>();
+  for (let z = 8; z <= 14; z++) for (let x = Math.floor(lonToTile(b[0], z)); x <= Math.floor(lonToTile(b[2], z)); x++) for (let y = Math.floor(latToTile(b[3], z)); y <= Math.floor(latToTile(b[1], z)); y++) todo.push([z, x, y]);
+  let at = 0, done = 0;
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    for (let t = todo[at++]; t; t = todo[at++]) {
+      for (let i = 0; ; i++) try { const d = fromOpenMapTiles(await planetTile(...t), BACKDROP); if (d.length) tiles.set(t.join('/'), d); break; } catch (e) { if (i === 3) { at = todo.length; throw e; } await new Promise((r) => setTimeout(r, 1000 * 2 ** i)); }
+      onProgress(++done / todo.length);
+    }
+  }));
+  return { layers: BACKDROP, tiles };
+}
+
 const infos = (): PackInfo[] => packs.map((p) => ({ header: p.header, blob: p.blob, size: p.blob.size }));
 const refresh = async () => { packs = await listPacks(); return infos(); };
 const slug = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'oblast';
@@ -165,17 +181,18 @@ const api = {
   async buildArea(a: { name: string; bbox: BBox }, say: Progress) {
     say('Čekám na data OSM', null);
     // Město 8 × 8 km má přes 50 MB. Větší oblast po čtvrtinách, ať se odpověď vejde do paměti telefonu.
+    const backdrop = await landscape(a.bbox, (f) => say('Stahuji mapu', f)).catch((e) => { console.info((e as Error).message); return undefined; });
     const parts = splitBBox(a.bbox, Math.min(5, Math.ceil(Math.sqrt(bboxArea(a.bbox) / 0.02)))), reader = overpassReader();
     let done = 0;
     for (const [i, b] of parts.entries()) {
       const label = parts.length > 1 ? `Stahuji OSM ${i + 1}/${parts.length}` : 'Stahuji OSM';
       let size = 0;
-      const json = await fetchOverpass(b, (n) => { size = n; say(`${label} (${((done + n) / 1e6).toFixed(0)} MB)`, null); }, (sec) => say(`Server je přetížený, zkusím to znovu za ${sec} s`, null));
+      const json = await fetchOverpass(b, (n) => { size = n; say(`${label} (${((done + n) / 1e6).toFixed(0)} MB)`, null); }, (sec) => say(`Server je přetížený, zkusím to znovu za ${sec} s`, null), !!backdrop);
       done += size; reader.add(json as never);
     }
     const osm = reader.data;
     const id = `moje-${slug(a.name)}`;
-    const data = await buildPack(osm, { id, name: a.name, bbox: a.bbox, detail: 'full', fetchTerrarium, onProgress: say });
+    const data = await buildPack(osm, { id, name: a.name, bbox: a.bbox, detail: 'full', backdrop, fetchTerrarium, onProgress: say });
     await savePack(id, new Blob([data]));
     return refresh();
   },

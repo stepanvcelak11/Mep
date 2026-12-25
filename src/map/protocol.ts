@@ -7,7 +7,7 @@ import { type Detail, Pack } from '../core/container';
 import { type BBox, bboxContains, bboxIntersects, tileBBox } from '../core/geo';
 import type { CatalogEntry } from '../app/state';
 import cesko from './cesko.json';
-import { fromOpenMapTiles } from './openmap';
+import { fromOpenMapTiles, planetTile } from './openmap';
 import type { PackInfo } from '../worker/engine';
 
 interface Source { detail: Detail; bbox: BBox; pm: PMTiles; houses: boolean; web: boolean }
@@ -52,15 +52,7 @@ export function inCzechia(lon: number, lat: number) {
 }
 const domestic = (b: BBox) => [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]], [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]].every(([x, y]) => inCzechia(x, y));
 
-/** Zbytek Evropy: volně dostupné dlaždice OpenFreeMap ze stejných dat OpenStreetMap. Adresa se mění s každým vydáním. */
-let planet: Promise<string> | null = null;
-const planetUrl = () => (planet ??= fetch('https://tiles.openfreemap.org/planet').then(async (r) => { if (!r.ok) throw new Error(`OpenFreeMap: ${r.status}`); return ((await r.json()) as { tiles: string[] }).tiles[0]; }).catch((e) => { planet = null; throw e; }));
-async function abroad(z: number, x: number, y: number, signal?: AbortSignal): Promise<Uint8Array> {
-  const r = await fetch((await planetUrl()).replace('{z}', `${z}`).replace('{x}', `${x}`).replace('{y}', `${y}`), { signal });
-  if (r.status === 404 || r.status === 204) return new Uint8Array(0);
-  if (!r.ok) { planet = null; throw new Error(`OpenFreeMap: ${r.status}`); }
-  return fromOpenMapTiles(new Uint8Array(await r.arrayBuffer()));
-}
+const abroad = async (z: number, x: number, y: number, signal?: AbortSignal) => fromOpenMapTiles(await planetTile(z, x, y, signal));
 
 /** Už prohlédnuté dlaždice z webu zůstanou chvíli v telefonu, takže se neplatí dvakrát a něco je vidět i bez signálu. */
 const SEEN = 'dlazdice-1', FRESH = 14 * 864e5, KEEP = 3000;

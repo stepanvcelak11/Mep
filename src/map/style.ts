@@ -29,7 +29,7 @@ export function buildStyle(i: StyleInput): StyleSpecification {
   ];
   for (const { id, maxzoom } of LEVELS) {
     if (!i.levels.includes(id)) continue;
-    sources[id] = { type: 'vector', tiles: [`mep://${id}/{z}/{x}/{y}?${i.version}`], minzoom: 5, maxzoom, attribution: id === i.levels[0] ? '© OpenStreetMap' : undefined };
+    sources[id] = { type: 'vector', tiles: [`mep://${id}/{z}/{x}/{y}?${i.version}`], minzoom: 5, maxzoom, attribution: id === i.levels[0] ? '© OpenStreetMap, OpenMapTiles, OpenFreeMap' : undefined };
     layers.push(...level(id, p, i));
   }
   return { version: 8, glyphs: 'mepfont://{fontstack}/{range}', sources, layers };

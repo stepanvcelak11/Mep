@@ -21,7 +21,7 @@ async function check(name: string, f: () => Promise<string>) {
 }
 await check('Stáhnout okolí (Brno, 8 km)', async () => {
   const bbox = bboxAround(16.608, 49.195, 4000); let bytes = 0;
-  const json = await fetchOverpass(bbox, (n) => { bytes = n; });
+  const json = await fetchOverpass(bbox, (n) => { bytes = n; }, undefined, true);
   const pack = await buildPack(fromOverpass(json as never), { id: 'test', name: 'Test', bbox, detail: 'full', fetchTerrarium: null, onProgress: () => {} } as never);
   if (pack.byteLength < 300000) throw new Error(`Mapa je podezřele malá: ${pack.byteLength} B`);
   return `staženo ${(bytes / 1e6).toFixed(1)} MB, mapa ${(pack.byteLength / 1e6).toFixed(1)} MB`;
@@ -34,8 +34,10 @@ for (const [place, lon, lat] of [['vesnice Sankt Gilgen', 13.364, 47.767], ['Pa�
   if (!r.ok || !r.headers.get('access-control-allow-origin')) throw new Error(`HTTP ${r.status}, CORS ${r.headers.get('access-control-allow-origin')}`);
   const raw = new Uint8Array(await r.arrayBuffer()), l = new VectorTile(new PbfReader(fromOpenMapTiles(raw))).layers;
   const got = Object.entries(l).map(([k, v]) => `${k} ${v.length}`).join(', '), names = Array.from({ length: l.road?.length ?? 0 }, (_, i) => l.road.feature(i).properties.n).filter(Boolean).slice(0, 3);
-  if (!(l.building?.length > 20) || !(l.road?.length > 20) || !names.length) throw new Error(`Chybí domy nebo ulice: ${got}`);
-  return `${(raw.length / 1e3).toFixed(0)} kB: ${got}; ${names.join(', ')}`;
+  // Domy v ulici bývají slité do jednoho prvku, proto se počítají obrysy.
+  const houses = Array.from({ length: l.building?.length ?? 0 }, (_, i) => l.building.feature(i).loadGeometry().length).reduce((a, b) => a + b, 0);
+  if (!(houses > 20) || !(l.road?.length > 20) || !names.length) throw new Error(`Chybí domy nebo ulice: ${got}`);
+  return `${(raw.length / 1e3).toFixed(0)} kB, ${houses} domů: ${got}; ${names.join(', ')}`;
 });
 await check('Výšky (AWS)', async () => { const r = await fetch('https://s3.amazonaws.com/elevation-tiles-prod/terrarium/12/2236/1405.png', { headers: { Origin: 'https://example.org' } }); if (!r.ok || !r.headers.get('access-control-allow-origin')) throw new Error(`HTTP ${r.status}, CORS ${r.headers.get('access-control-allow-origin')}`); return `${(await r.arrayBuffer()).byteLength} B`; });
 await check('Počasí (Open-Meteo)', async () => {

@@ -2,6 +2,19 @@ import { VectorTile, type VectorTileFeature } from '@mapbox/vector-tile';
 import { fromVectorTileJs, type VectorTileLayerLike } from '@maplibre/vt-pbf';
 import { PbfReader } from 'pbf';
 
+/** Volně dostupné dlaždice OpenFreeMap z dat OpenStreetMap. Adresa se mění s každým vydáním, proto se nejdřív zjistí. */
+let planet: Promise<string> | null = null;
+const planetUrl = () => (planet ??= fetch('https://tiles.openfreemap.org/planet').then(async (r) => { if (!r.ok) throw new Error(`OpenFreeMap: ${r.status}`); return ((await r.json()) as { tiles: string[] }).tiles[0]; }).catch((e) => { planet = null; throw e; }));
+export async function planetTile(z: number, x: number, y: number, signal?: AbortSignal): Promise<Uint8Array> {
+  const r = await fetch((await planetUrl()).replace('{z}', `${z}`).replace('{x}', `${x}`).replace('{y}', `${y}`), { signal });
+  if (r.status === 404 || r.status === 204) return new Uint8Array(0);
+  if (!r.ok) { planet = null; throw new Error(`OpenFreeMap: ${r.status}`); }
+  return new Uint8Array(await r.arrayBuffer());
+}
+
+/** Co se při stahování oblasti bere z hotových dlaždic; cesty, značky a místa mají vlastní data OSM podrobnější. */
+export const BACKDROP = ['ground', 'land', 'water', 'waterway', 'building', 'rail', 'place', 'house'];
+
 type P = Record<string, string | number | boolean>;
 type Out = [layer: string, props: P] | null;
 
@@ -45,13 +58,13 @@ export function translate(layer: string, p: P): Out {
 }
 
 /** Přeloží dlaždici OpenMapTiles do našich vrstev, takže ji kreslí stejný styl jako stažené mapy. */
-export function fromOpenMapTiles(buf: Uint8Array): Uint8Array {
+export function fromOpenMapTiles(buf: Uint8Array, only?: readonly string[]): Uint8Array {
   const groups: Record<string, { f: VectorTileFeature; p: P }[]> = {};
   let extent = 4096;
   for (const l of Object.values(new VectorTile(new PbfReader(buf)).layers)) {
     for (let i = 0; i < l.length; i++) {
       const f = l.feature(i), t = translate(l.name, f.properties as P);
-      if (t) { extent = l.extent; (groups[t[0]] ??= []).push({ f, p: t[1] }); }
+      if (t && (!only || only.includes(t[0]))) { extent = l.extent; (groups[t[0]] ??= []).push({ f, p: t[1] }); }
     }
   }
   if (!Object.keys(groups).length) return new Uint8Array(0);
