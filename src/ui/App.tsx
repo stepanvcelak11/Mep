@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import { askSensors, startGps } from '../app/gps';
 import { setStop } from '../app/planner';
 import * as S from '../app/state';
-import { createMap, getMap } from '../map/mapview';
+import { createMap, getMap, reveal } from '../map/mapview';
 import { mapped } from '../app/packs';
 import { updateReady } from '../app/update';
 import { Icon, Btn } from './bits';
@@ -13,12 +13,14 @@ import { LayersSheet, LibrarySheet, LoopSheet, MapsSheet, MenuSheet, ModeBar, pi
 
 const SHEETS = { none: null, search: Search, point: PointSheet, plan: PlanSheet, loop: LoopSheet, menu: MenuSheet, library: LibrarySheet, maps: MapsSheet, settings: SettingsSheet, layers: LayersSheet, look: LookSheet, item: ItemSheet, stats: StatsSheet };
 
+/** Klepnutí kamkoli do mapy rovnou nabídne navigaci; v rozepsané trase doplní chybějící bod. */
 function onTap(lon: number, lat: number, name: string, hold: boolean) {
   if (S.nav.value) return;
-  const p = { lon, lat, label: name || (hold ? '' : 'Bod na mapě') };
+  const p = { lon, lat, label: name };
   if (pickOnMap.value !== null) { setStop(pickOnMap.value, { ...p, label: name || 'Bod na mapě' }); pickOnMap.value = null; S.panel.value = 'plan'; return; }
   if (S.panel.value === 'plan' && S.stops.value.some((s) => !s)) { setStop(S.stops.value.findIndex((s) => !s), { ...p, label: name || 'Bod na mapě' }); return; }
-  if (hold || name) { S.picked.value = p; S.panel.value = 'point'; } else if (S.panel.value === 'point' || S.panel.value === 'layers') S.panel.value = 'none';
+  if (S.panel.value === 'layers' && !hold) { S.panel.value = 'none'; return; }
+  if (hold || name || S.panel.value === 'none' || S.panel.value === 'point') { S.picked.value = p; S.panel.value = 'point'; setTimeout(() => reveal(lon, lat), 60); }
 }
 
 export function App() {

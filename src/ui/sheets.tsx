@@ -101,7 +101,7 @@ export function PointSheet() {
     try { if (navigator.share) await navigator.share({ title, text, url }); else { await navigator.clipboard.writeText(`${text}\n${url}`); S.say('Zkopírováno'); } } catch { /* zrušeno */ }
   };
   return (
-    <Sheet title={title} foot={<><Btn icon="arrow" class="primary" onClick={() => planTo(place)}>Trasa sem</Btn><Btn onClick={() => planFrom(place)}>Odsud</Btn></>}>
+    <Sheet title={title} foot={<><Btn icon="arrow" class="primary" onClick={() => { startGps(); planTo(place); }}>Navigovat sem</Btn><Btn onClick={() => planFrom(place)}>Odsud</Btn></>}>
       <p class="meta">{[p.label && info?.label !== title && info?.label, me && `${km(distance(me.lon, me.lat, p.lon, p.lat))} vzdušně`, info?.ele != null && `${info.ele} m n. m.`].filter(Boolean).join(' · ')}</p>
       <button type="button" class="coords" onClick={() => { void navigator.clipboard?.writeText(latLon(p.lat, p.lon)).then(() => S.say('Souřadnice zkopírovány')); }}>{latLon(p.lat, p.lon)}<small>klepnutím zkopíruješ</small></button>
       <div class="row">
@@ -197,7 +197,7 @@ export function PlanSheet() {
       </>}
       <button type="button" class="link" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Skrýt předvolby' : 'Předvolby trasy'}</button>
       {more && <Prefs />}
-      {!p && !S.planBusy.value && !S.planError.value && <p class="meta">Cíl vybereš hledáním, nebo podržením prstu na mapě.</p>}
+      {!p && !S.planBusy.value && !S.planError.value && <p class="meta">Cíl vybereš hledáním, nebo klepnutím do mapy.</p>}
       {o.preferLit && S.mode.value !== 'car' && <p class="meta">Dávám přednost osvětleným ulicím.</p>}
     </Sheet>
   );

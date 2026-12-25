@@ -88,8 +88,10 @@ export function createMap(el: HTMLElement, onTap: (lon: number, lat: number, nam
   map.on('rotate', () => { view.value = { ...view.peek(), bearing: map.getBearing() }; });
 
   // Klepnutí a podržení. Podržení je vlastní, protože iOS žádnou událost neposílá.
-  let hold = 0, held = false;
-  const cancel = () => clearTimeout(hold);
+  let hold = 0, held = false, tap = 0, tapAt: { x: number; y: number } | null = null;
+  // Klepnutí chvilku počká, jestli z něj nebude dvojité, kterým se mapa přibližuje.
+  const untap = () => { clearTimeout(tap); tapAt = null; };
+  const cancel = () => { clearTimeout(hold); };
   const nameAt = (p: { x: number; y: number }) => {
     const r = map.queryRenderedFeatures([[p.x - 14, p.y - 14], [p.x + 14, p.y + 14]], { layers: map.getStyle().layers.filter((l) => /-(poi|poi-top|place|place-small)$|^items-point$/.test(l.id)).map((l) => l.id) });
     const f = r.find((q) => q.geometry.type === 'Point');
@@ -98,6 +100,7 @@ export function createMap(el: HTMLElement, onTap: (lon: number, lat: number, nam
     return { lon, lat, name: String(f.properties.n ?? f.properties.name ?? ''), kind: String(f.properties.k ?? '') };
   };
   map.on('touchstart', (e) => { cancel(); held = false; if (e.points.length === 1) hold = window.setTimeout(() => { held = true; navigator.vibrate?.(20); onTap(e.lngLat.lng, e.lngLat.lat, '', true); }, 500); });
+  for (const ev of ['dragstart', 'zoomstart', 'dblclick'] as const) map.on(ev, untap);
   for (const ev of ['touchend', 'touchmove', 'touchcancel', 'dragstart', 'zoomstart'] as const) map.on(ev, cancel);
   map.on('contextmenu', (e) => { if (!held) { held = true; onTap(e.lngLat.lng, e.lngLat.lat, '', true); setTimeout(() => { held = false; }, 400); } });
   map.on('click', (e) => {
@@ -105,7 +108,12 @@ export function createMap(el: HTMLElement, onTap: (lon: number, lat: number, nam
     const alt = map.getLayer('alt') ? map.queryRenderedFeatures([[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]], { layers: ['alt'] })[0] : undefined;
     if (alt && !nav.value) { planIndex.value = alt.properties.i as number; return; }
     const f = nameAt(e.point);
-    if (f) onTap(f.lon, f.lat, f.name || f.kind, false); else onTap(e.lngLat.lng, e.lngLat.lat, '', false);
+    if (f) onTap(f.lon, f.lat, f.name || f.kind, false); else {
+      const again = tapAt && Math.hypot(tapAt.x - e.point.x, tapAt.y - e.point.y) < 40;
+      untap();
+      if (again) return;
+      tapAt = e.point; tap = window.setTimeout(() => { tapAt = null; onTap(e.lngLat.lng, e.lngLat.lat, '', false); }, 280);
+    }
   });
 
   bindData();
@@ -113,6 +121,14 @@ export function createMap(el: HTMLElement, onTap: (lon: number, lat: number, nam
   // Úsporný režim: černá obrazovka, mapa se vůbec nevykresluje.
   effect(() => { el.style.display = dim.value ? 'none' : ''; if (!dim.value) requestAnimationFrame(() => map.resize()); });
   return map;
+}
+
+/** Posune mapu, jen když bod zakrývá otevřený panel. */
+export function reveal(lon: number, lat: number) {
+  const s = document.querySelector('.sheet')?.getBoundingClientRect(), p = map.project([lon, lat]);
+  if (!s || p.x > s.right || p.y < s.top - 24) return;
+  follow.value = 'free';
+  if (innerWidth >= 800) map.panBy([p.x - s.right - 60, 0], { duration: 300 }); else map.panBy([0, p.y - s.top + 70], { duration: 300 });
 }
 
 export function fit(coords: number[][], animate = true) {

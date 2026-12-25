@@ -51,7 +51,7 @@ Zapnuto od začátku, vypíná se v **Nastavení → Poloha**. Výpočty jsou p�
 - **Stání** se průměruje: medián, vyřazení hrubých chyb (MAD), váha podle přesnosti a doby stání.
 - **Pohyb** vyhlazuje Kalmanův filtr, který používá i rychlost z GPS.
 - **Kompas** má opravu na magnetickou deklinaci pro celou Evropu (WMM2025).
-- **Tady stojím:** podrž prst na mapě tam, kde opravdu jsi. Oprava platí 10 minut nebo 100 metrů.
+- **Tady stojím:** klepni do mapy tam, kde opravdu jsi. Oprava platí 10 minut nebo 100 metrů.
 
 iPhone se při prvním klepnutí na polohu zeptá na pohyb a orientaci. Bez povolení funguje všechno kromě kroků a kompasu.
 
@@ -70,7 +70,8 @@ S internetem stáhne předpověď a porovná ji s tím, kde na trase v kterou ch
 - **Trasy odjinud:** Menu → **Nahrát soubor** vezme GPX, KML, KMZ, TCX i GeoJSON.
 - **Co je poblízku:** v hledání klepni na Voda, WC, Jídlo, Obchod, Lékárna, Zastávka a další. Ukáže nejbližší místa ve stažených podrobných mapách. Jídlo, obchody a bankomaty mají až mapy stažené po 25. 12. 2026.
 - **Odkaz z jiné mapy:** zkopírovanou adresu z Mapy.com, Google, Apple nebo OSM vlož do hledání. Funguje i offline, kromě zkrácených odkazů.
-- **Domů a do práce:** podrž prst na mapě (nebo místo najdi) a zvol **Tady bydlím** nebo **Tady pracuju**. Pak jsou první v hledání.
+- **Klepni a jdi:** klepnutí kamkoli do mapy rovnou nabídne **Navigovat sem**.
+- **Domů a do práce:** klepni do mapy (nebo místo najdi) a zvol **Tady bydlím** nebo **Tady pracuju**. Pak jsou první v hledání.
 - **Trasa z GPX:** když z ní sejdeš, šipka ukáže směr zpátky a vzdálenost.
 - **Statistiky:** týdenní cíl v kilometrech a součty za týden, měsíc, rok i celkem, zvlášť pro každý pohyb. K tomu rekordy včetně nejrychlejšího 1, 5 a 10 km v běhu.
 - Staré záznamy z hodinek nebo z Mapy.com nahraješ jako GPX a započítají se taky.
