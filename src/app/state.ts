@@ -95,7 +95,7 @@ export const itemId = signal<string | null>(null);
 export const libTab = signal<'route' | 'track' | 'other'>('route');
 export const points = signal<SavedPoint[]>([]);
 
-export interface CatalogEntry { id: string; name: string; group: string; url: string; size: number; created: string; bbox: BBox; kind: 'map' | 'transit'; detail?: string; valid?: [string, string] }
+export interface CatalogEntry { id: string; name: string; group: string; url: string; size: number; created: string; bbox: BBox; kind: 'map' | 'transit'; detail?: string; valid?: [string, string]; /** kde v souboru leží dlaždice: začátek a délka */ tiles?: [number, number] }
 export const packs = signal<PackInfo[]>([]);
 export const packsLoaded = signal(false);
 export const catalog = signal<CatalogEntry[]>([]);

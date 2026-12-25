@@ -10,7 +10,7 @@ import type { RoadWay } from './graph';
 import { PmtilesWriter } from './pmtiles-writer';
 import { buildSea } from './sea';
 
-const LAYERS = ['ground', 'land', 'water', 'waterway', 'contour', 'road', 'rail', 'trail', 'place', 'poi'] as const;
+const LAYERS = ['ground', 'land', 'water', 'waterway', 'contour', 'road', 'building', 'rail', 'trail', 'place', 'poi', 'house'] as const;
 type Layer = (typeof LAYERS)[number];
 type Props = Record<string, string | number>;
 
@@ -25,6 +25,7 @@ export function collectFeatures(osm: OsmData, roads: RoadWay[], dem: Dem | null,
 
   // Pevnina a přesné pobřeží překryjí hrubou podkladovou mapu Evropy.
   if (detail === 'main') out.ground.push(...ground);
+  else if (ground.length) out.ground.push(...ground);
   else {
     const [a, b, c, d] = bbox;
     add('ground', { type: 'Polygon', coordinates: [[[a, b], [c, b], [c, d], [a, d], [a, b]]] }, 8, {});
@@ -51,19 +52,24 @@ export function collectFeatures(osm: OsmData, roads: RoadWay[], dem: Dem | null,
     const g: Geometry = { type: 'Point', coordinates: [n.lon, n.lat] };
     const r = PLACE_RANK[n.tags.place ?? ''];
     if (r && n.tags.name && (detail !== 'main' || r[0] <= 2)) add('place', g, r[1], { k: n.tags.place, n: displayName(n.tags), rank: r[0], pop: Math.round((+n.tags.population || 0) / 100) });
+    if (!roadsOnly && n.tags['addr:housenumber']) add('house', g, 14, { n: houseLabel(n.tags) });
     const poi = roadsOnly ? null : classifyPoi(n.tags);
     if (poi) add('poi', g, poi === 'peak' || poi === 'station' ? 11 : 13, poiProps(poi, n.tags));
   }
 
   const waysById = new Map(osm.ways.map((w) => [w.id, w]));
   const addPoly = (tags: Record<string, string>, coordinates: Position[][]) => {
+    if (!roadsOnly && tags.building && tags.building !== 'no' && tags.location !== 'underground') {
+      add('building', { type: 'Polygon', coordinates }, 14, {});
+      if (tags['addr:housenumber']) { const b = boundsOf(coordinates[0]); add('house', { type: 'Point', coordinates: [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2] }, 14, { n: houseLabel(tags) }); }
+    }
     const kind = classifyLand(tags);
     if (kind) {
       const b = boundsOf(coordinates[0]), size = Math.max(b[2] - b[0], (b[3] - b[1]) * 1.5);
-      const z = size > 0.05 ? 7 : size > 0.015 ? 9 : size > 0.005 ? 11 : 12;
+      const z = size > 0.05 ? 7 : size > 0.015 ? 9 : size > 0.007 ? 11 : size > 0.0035 ? 12 : size > 0.0012 ? 13 : 14;
       const g: Geometry = { type: 'Polygon', coordinates };
       if (kind === 'water') add('water', g, z, tags.name && size > 0.003 ? { n: tags.name } : {});
-      else if (detail !== 'main' && !roadsOnly || detail === 'roads' && size > 0.01 && (kind === 'forest' || kind === 'urban')) add('land', g, z, { k: kind });
+      else if (detail !== 'main' && !roadsOnly || detail === 'roads' && size > 0.02 && (kind === 'forest' || kind === 'urban')) add('land', g, z, { k: kind });
     }
     const poi = roadsOnly ? null : classifyPoi(tags);
     if (poi && poi !== 'bench') {
@@ -106,10 +112,13 @@ export function collectFeatures(osm: OsmData, roads: RoadWay[], dem: Dem | null,
   }
 
   if (dem && !roadsOnly) {
-    for (const c of contours(dem, 10)) add('contour', { type: 'LineString', coordinates: c.line }, c.ele % 50 === 0 ? 12 : 13, { e: c.ele, m: c.ele % 50 === 0 ? 1 : 0 });
+    for (const c of contours(dem, 10)) add('contour', { type: 'LineString', coordinates: c.line }, c.ele % 50 === 0 ? 12 : 14, { e: c.ele, m: c.ele % 50 === 0 ? 1 : 0 });
   }
   return out;
 }
+
+/** V Česku „123/4“: orientační číslo stačí, celé by se na dům nevešlo. */
+const houseLabel = (t: Record<string, string>) => t['addr:streetnumber'] || t['addr:housenumber'].split('/').pop()!.trim();
 
 function poiProps(k: string, t: Record<string, string>): Props {
   const p: Props = { k };
@@ -163,7 +172,7 @@ export function buildTiles(features: Record<Layer, Feature[]>, bbox: BBox, maxZo
   const minZoom = 5;
   LAYERS.forEach((l) => { features[l] = features[l].filter((f) => bboxIntersects(featureBounds(f.geometry), bbox)); });
   const index = LAYERS.map((l) => features[l].length ? [l, new GeoJSONVT({ type: 'FeatureCollection', features: features[l] }, {
-    maxZoom, indexMaxZoom: maxZoom, indexMaxPoints: 0, extent: 4096, buffer: l === 'place' || l === 'poi' ? 0 : 80, tolerance: l === 'contour' ? 6 : 3,
+    maxZoom, indexMaxZoom: maxZoom, indexMaxPoints: 0, extent: 4096, buffer: l === 'place' || l === 'poi' || l === 'house' ? 0 : l === 'building' ? 16 : 80, tolerance: l === 'contour' ? 6 : l === 'building' ? 1.5 : 3,
   })] as const : null).filter((v) => v !== null);
   let total = 0, done = 0;
   const range = (z: number) => [Math.floor(lonToTile(bbox[0], z)), Math.floor(latToTile(bbox[3], z)), Math.floor(lonToTile(bbox[2], z)), Math.floor(latToTile(bbox[1], z))];

@@ -2,7 +2,7 @@ import { Grow } from './bytes';
 
 export type Tags = Record<string, string>;
 export interface OsmNode { id: number; lon: number; lat: number; tags: Tags }
-export interface OsmWay { id: number; refs: number[]; tags: Tags }
+export interface OsmWay { id: number; refs: number[]; tags: Tags; /** tvar přímo ze serveru, bez uzlů (domy) */ line?: [number, number][] }
 export interface OsmRelation { id: number; members: { type: 'n' | 'w' | 'r'; ref: number; role: string }[]; tags: Tags }
 
 /** Úsporný sklad uzlů: seřazená ID + souřadnice v 1e-7°, hledání půlením. */
@@ -55,6 +55,7 @@ export class OsmData {
   }
 
   line(w: OsmWay): [number, number][] {
+    if (w.line) return w.line;
     const out: [number, number][] = [];
     for (const r of w.refs) { const i = this.coords.find(r); if (i >= 0) out.push([this.coords.lon(i), this.coords.lat(i)]); }
     return out;
@@ -67,6 +68,7 @@ function isUsefulNode(t: Tags) {
 
 interface OverpassElement {
   type: 'node' | 'way' | 'relation'; id: number; lat?: number; lon?: number; nodes?: number[]; tags?: Tags;
+  geometry?: { lat: number; lon: number }[];
   members?: { type: 'node' | 'way' | 'relation'; ref: number; role: string }[];
 }
 
@@ -85,7 +87,7 @@ function readInto(d: OsmData, seen: Record<'node' | 'way' | 'relation', Set<numb
     if (seen[e.type].has(e.id)) continue;
     seen[e.type].add(e.id);
     if (e.type === 'node') d.addNode(e.id, e.lon!, e.lat!, e.tags);
-    else if (e.type === 'way') d.ways.push({ id: e.id, refs: e.nodes ?? [], tags: e.tags ?? {} });
+    else if (e.type === 'way') d.ways.push({ id: e.id, refs: e.nodes ?? [], tags: e.tags ?? { building: 'yes' }, ...(e.geometry ? { line: e.geometry.map((p): [number, number] => [p.lon, p.lat]) } : {}) });
     else d.relations.push({
       id: e.id, tags: e.tags ?? {},
       members: (e.members ?? []).map((m) => ({ type: m.type[0] as 'n' | 'w' | 'r', ref: m.ref, role: m.role })),

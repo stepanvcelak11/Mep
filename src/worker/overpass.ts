@@ -18,7 +18,8 @@ relation[type=multipolygon][~"^(natural|landuse|leisure)$"~"^(water|wood|forest|
 (relation[route~"^(hiking|foot|bicycle)$"];relation[type=restriction];);out body qt;
 (node[place];node[amenity~"^(drinking_water|bench|shelter|toilets|fuel|charging_station|hospital|pharmacy|restaurant|cafe|pub|fast_food|bar|biergarten|ice_cream|atm|bicycle_repair_station)$"];
 node[shop~"^(supermarket|convenience|bakery|bicycle)$"];node[natural~"^(peak|spring)$"];node[tourism~"^(viewpoint|alpine_hut|wilderness_hut)$"];node[historic~"^(castle|ruins)$"];
-node[railway~"^(station|halt|tram_stop)$"];node[highway=bus_stop];node["addr:housenumber"];);out body qt;`;
+node[railway~"^(station|halt|tram_stop)$"];node[highway=bus_stop];node["addr:housenumber"];);out body qt;
+way[building][building!=no];out skel geom qt;`;
 }
 
 const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];

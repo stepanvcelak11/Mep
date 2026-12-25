@@ -3,7 +3,7 @@ name: Mapy
 # Vyrobí mapy Česka a Evropy a nechá je v mezipaměti. Na web je dává workflow „Aplikace“, které se spustí po něm.
 on:
   push:
-    paths: ['packs/**', 'src/core/builder/**', src/core/tags.ts, src/core/osm.ts, src/core/search.ts, src/core/dem.ts, src/core/container.ts, src/core/bytes.ts, src/core/geo.ts, tools/build-pack.ts, tools/build-regions.sh, tools/ground.ts, tools/pbf.ts, tools/fetch-europe.sh, .github/workflows/mapy.yml]
+    paths: ['packs/**', 'src/core/builder/**', src/core/tags.ts, src/core/osm.ts, src/core/search.ts, src/core/dem.ts, src/core/container.ts, src/core/bytes.ts, src/core/geo.ts, tools/build-pack.ts, tools/build-regions.sh, tools/ground.ts, tools/grid.ts, tools/pbf.ts, tools/fetch-europe.sh, .github/workflows/mapy.yml]
   schedule:
     - cron: '17 2 * * 1,4' # nový týden = čerstvé Česko; čtvrtek jen udrží mezipaměť naživu
   workflow_dispatch:
@@ -18,7 +18,7 @@ concurrency:
 jobs:
   czech:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 150
     env: { NODE_OPTIONS: --max-old-space-size=14000 }
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +27,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: out
-          key: cz-${{ env.WEEK }}-${{ hashFiles('packs/**', 'src/core/builder/**', 'src/core/geo.ts', 'src/core/bytes.ts', 'src/core/container.ts', 'src/core/osm.ts', 'src/core/tags.ts', 'src/core/dem.ts', 'src/core/search.ts', 'tools/build-pack.ts', 'tools/build-regions.sh', 'tools/ground.ts', 'tools/pbf.ts') }}
+          key: cz-${{ env.WEEK }}-${{ hashFiles('packs/**', 'src/core/builder/**', 'src/core/geo.ts', 'src/core/bytes.ts', 'src/core/container.ts', 'src/core/osm.ts', 'src/core/tags.ts', 'src/core/dem.ts', 'src/core/search.ts', 'tools/build-pack.ts', 'tools/build-regions.sh', 'tools/grid.ts', 'tools/ground.ts', 'tools/pbf.ts') }}
       - if: steps.cache.outputs.cache-hit != 'true'
         uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
@@ -39,7 +39,7 @@ jobs:
           npm ci
           curl --retry 8 --retry-delay 20 --retry-all-errors --connect-timeout 20 -fsSL -o cz.osm.pbf https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf
           tools/build-regions.sh cz.osm.pbf out
-      - run: ls -lh out
+      - run: ls -lh out && du -sh out
 
   europe-data:
     runs-on: ubuntu-latest

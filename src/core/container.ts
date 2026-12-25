@@ -18,6 +18,8 @@ export interface PackHeader {
   bbox: BBox;
   created: string;
   maxZoom?: number;
+  /** Kreslí i domy a čísla popisná (starší balíčky ne). */
+  houses?: boolean;
   /** MHD: první a poslední den platnosti (YYYY-MM-DD). */
   valid?: [string, string];
   sections: Record<string, { off: number; len: number; gz: boolean }>;

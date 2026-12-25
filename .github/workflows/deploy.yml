@@ -47,7 +47,7 @@ jobs:
           if [ -d out ]; then cp -v out/*.mep dist/packs/; fi
           # Co v mezipaměti chybí, ale na webu už je, se převezme odtud.
           web="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/packs"
-          curl -fsS "$web/index.json" | jq -r '.[].url' | grep -E '^[a-z0-9-]+\.mep$' | while read -r f; do
+          curl -fsS "$web/index.json" | jq -r '.[].url' | grep -xE "($(jq -r '[.[].id] | join("|")' packs/regions.json)|cz-[a-z][0-9])\.mep" | while read -r f; do
             [ -e "dist/packs/$f" ] || curl -fsS --retry 3 -o "dist/packs/$f" "$web/$f" || rm -f "dist/packs/$f"
           done || true
           npx tsx tools/build-catalog.ts dist/packs | tee -a "$GITHUB_STEP_SUMMARY"

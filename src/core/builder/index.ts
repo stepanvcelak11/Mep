@@ -9,7 +9,7 @@ import { buildTiles, collectFeatures } from './tiles';
 
 export interface BuildOptions {
   id: string; name: string; bbox: BBox; detail: Detail;
-  /** Pevnina a hranice pro přehledový balíček. */
+  /** Pevnina a hranice; bez nich se podbarví celý obdélník. */
   ground?: Feature[];
   fetchTerrarium: FetchTerrarium | null;
   onProgress?: (label: string, fraction: number) => void;
@@ -35,7 +35,7 @@ export async function buildPack(osm: OsmData, o: BuildOptions): Promise<Uint8Arr
   const tiles = buildTiles(collectFeatures(osm, roads, dem, o.detail, o.bbox, o.ground), o.bbox, maxZoom, (f) => say('Mapa', f));
   say('Balení', 0);
   return writePack(
-    { id: o.id, name: o.name, kind: 'map', detail: o.detail, bbox: o.bbox, created: new Date().toISOString(), maxZoom },
+    { id: o.id, name: o.name, kind: 'map', detail: o.detail, bbox: o.bbox, created: new Date().toISOString(), maxZoom, ...(roadsOnly ? {} : { houses: true }) },
     [
       { name: 'tiles', data: tiles, gz: false },
       { name: 'graph', data: graph, gz: true },
