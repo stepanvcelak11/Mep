@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'preact/hooks';
-import { vehicleName } from '../core/plan';
+import { stopsLeft, vehicleName } from '../core/plan';
 import { hm, hmin, km, near, pace, stopwatch } from '../app/format';
 import { routeFromCoords } from '../core/plan';
 import { call } from '../app/engine';
@@ -25,9 +25,10 @@ export function NavHud() {
   const f = S.gps.value, kmh = Math.round((f?.speed ?? 0) * 3.6), car = n.plan.route.mode === 'car', run = n.plan.route.mode === 'run';
   const over = car && n.limit > 0 && kmh > n.limit + 3;
   const ride = n.plan.transit && n.next?.turn === 'alight' ? n.plan.transit.segments.find((x) => x.type === 'ride' && n.next!.text.includes(x.leg.stops[x.leg.stops.length - 1].name)) : null;
+  const left = n.next?.stops && n.toNext > 60 ? stopsLeft(n.plan.route, n.next, n.along) : 0;
   const top = n.arrived ? <><TurnIcon t="arrive" /><div><strong>Jste v cíli</strong><span>{n.name}</span></div></>
     : n.offRoute || n.off > 45 && n.along > 0 && !ride ? <>{n.toward !== null && !n.rerouting ? <span class="turn" style={{ transform: `rotate(${n.toward - (f?.heading ?? S.view.value.bearing)}deg)` }}><Icon n="arrow" size={48} /></span> : <Icon n="refresh" size={44} />}<div><strong>{offText(n.off)}</strong><span>{n.rerouting ? 'Počítám novou trasu…' : n.toward !== null ? `Trasa je na ${side(n.toward)}` : 'Vrať se na čáru'}</span></div></>
-      : n.next && <><TurnIcon t={n.next.turn} /><div><strong>{near(n.toNext)}</strong><span>{n.next.turn === 'arrive' ? 'Cíl' : [n.next.exit && `${n.next.exit}. výjezd`, n.next.street].filter(Boolean).join(' · ') || n.next.text}</span>{n.after && n.after.turn !== 'arrive' && n.after.at - n.next.at < (car ? 250 : 60) && <small>pak {n.after.text[0].toLowerCase() + n.after.text.slice(1)}</small>}</div></>;
+      : n.next && <><TurnIcon t={n.next.turn} /><div><strong>{left ? (left === 1 ? 'Příští zastávka' : `${left} ${left < 5 ? 'zastávky' : 'zastávek'}`) : near(n.toNext)}</strong><span>{n.next.turn === 'arrive' ? 'Cíl' : [n.next.exit && `${n.next.exit}. výjezd`, n.next.street].filter(Boolean).join(' · ') || n.next.text}</span>{!left && n.after && n.after.turn !== 'arrive' && n.after.at - n.next.at < (car ? 250 : 60) && <small>pak {n.after.text[0].toLowerCase() + n.after.text.slice(1)}</small>}</div></>;
   if (S.dim.value) {
     return (
       <button type="button" class={`dim ${over ? 'over' : ''}`} onClick={() => { S.dim.value = false; }}>

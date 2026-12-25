@@ -1,9 +1,12 @@
+import { distance } from '../src/core/geo';
+import { readFileSync } from 'node:fs';
+import { decodePlaces, encodePlaces } from '../src/core/places';
 import { ROAD } from '../src/core/tags';
 import { streetPhrase } from '../src/core/routing/streets';
 import { OsmData } from '../src/core/osm';
 import { buildSearch, SearchIndex } from '../src/core/search';
 import { describe, expect, it } from 'vitest';
-import { parseGpx, writeGpx } from '../src/core/gpx';
+import { modeOf, parseGpx, parseTracks, writeGpx } from '../src/core/gpx';
 import { joinRoutes, routeFromCoords } from '../src/core/plan';
 import { duskOn, matchRoute, sunTimes, timeAt } from '../src/core/tracker';
 import { classifyRoad, F } from '../src/core/tags';
@@ -92,5 +95,45 @@ describe('pokyny česky', () => {
     expect(streetPhrase('D1\tBrněnská', ROAD.motorway)).toBe('na D1');
     expect(streetPhrase('373\tJedovnická', ROAD.secondary)).toBe('na Jedovnickou');
     expect(streetPhrase('602;523\t', ROAD.secondary)).toBe('na silnici 602');
+  });
+});
+
+describe('přehled měst v aplikaci', () => {
+  it('kódování zachová polohu na 100 m', () => {
+    const rows = [{ kind: 'village' as const, name: 'Lhota', lon: 15.1234, lat: 49.9876 }, { kind: 'city' as const, name: 'Vídeň', lon: 16.3725, lat: 48.2083 }, { kind: 'city' as const, name: 'Reykjavík', lon: -21.9422, lat: 64.146 }];
+    const ix = decodePlaces(encodePlaces(rows));
+    for (const r of rows) { const h = ix.find(r.name, null)[0]; expect([h.name, h.kind]).toEqual([r.name, r.kind]); expect(distance(h.lon, h.lat, r.lon, r.lat)).toBeLessThan(80); }
+  });
+  it('najde bez diakritiky česká i evropská města', () => {
+    const ix = decodePlaces(readFileSync(new URL('../src/core/places.txt', import.meta.url), 'utf8'));
+    const at = (q: string) => { const h = ix.find(q, [16.6, 49.2])[0]; return [h?.name, Math.round(h?.lon), Math.round(h?.lat)]; };
+    expect(at('trebic')).toEqual(['Třebíč', 16, 49]); expect(at('pariz')).toEqual(['Paříž', 2, 49]); expect(at('viden')).toEqual(['Vídeň', 16, 48]);
+  });
+});
+
+describe('soubory z jiných aplikací', () => {
+  it('KML: čára, záznam s časem i bod', () => {
+    const g = parseTracks(`<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Mapa</name>
+      <Placemark><name>Výlet &amp; zpět</name><LineString><coordinates>16.6,49.2,300 16.61,49.21,310
+      16.62,49.22</coordinates></LineString></Placemark>
+      <Placemark><name>Chata</name><Point><coordinates>16.5,49.1,0</coordinates></Point></Placemark>
+      <Placemark><gx:Track><when>2026-05-01T08:00:00Z</when><when>2026-05-01T08:01:00Z</when><gx:coord>16 49 200</gx:coord><gx:coord>16.001 49 201</gx:coord></gx:Track></Placemark></Document></kml>`);
+    expect(g.tracks[0]).toMatchObject({ name: 'Výlet & zpět', coords: [[16.6, 49.2, 300], [16.61, 49.21, 310], [16.62, 49.22, null]] });
+    expect(g.tracks[1].times).toEqual([Date.UTC(2026, 4, 1, 8), Date.UTC(2026, 4, 1, 8, 1)]);
+    expect(g.points).toEqual([{ name: 'Chata', lon: 16.5, lat: 49.1 }]);
+  });
+  it('TCX z hodinek přeskočí body bez polohy', () => {
+    const p = (la: string, t: string) => `<Trackpoint><Time>${t}</Time>${la && `<Position><LatitudeDegrees>${la}</LatitudeDegrees><LongitudeDegrees>16.6</LongitudeDegrees></Position>`}<AltitudeMeters>250.5</AltitudeMeters></Trackpoint>`;
+    const g = parseTracks(`<TrainingCenterDatabase xmlns="x"><Activities><Activity Sport="Running"><Lap><Track>${p('49.2', '2026-05-01T08:00:00Z')}${p('', '2026-05-01T08:00:30Z')}${p('49.201', '2026-05-01T08:01:00Z')}</Track></Lap></Activity></Activities></TrainingCenterDatabase>`);
+    expect(g.tracks[0]).toMatchObject({ mode: 'run', coords: [[16.6, 49.2, 250.5], [16.6, 49.201, 250.5]] });
+  });
+  it('pozná druh pohybu', () => { expect(['running', 'cycling', 'hiking', 'Biking', 'other', 'driving'].map(modeOf)).toEqual(['run', 'bike', 'foot', 'bike', undefined, 'car']); });
+  it('GPX s typem', () => { expect(parseTracks('<gpx><trk><name>a</name><type>cycling</type><trkseg><trkpt lat="1" lon="2"/><trkpt lat="1.1" lon="2"/></trkseg></trk></gpx>').tracks[0].mode).toBe('bike'); });
+  it('nesmysl odmítne', () => { expect(() => parseTracks('<html/>')).toThrow(); expect(() => parseTracks('<kml><Document/></kml>')).toThrow(); });
+});
+describe('překlepy v hledání', () => {
+  it('odpustí jedno až dvě písmena', () => {
+    const ix = decodePlaces(readFileSync(new URL('../src/core/places.txt', import.meta.url), 'utf8')), f = (q: string) => ix.fuzzy(q, [16.6, 49.2])[0]?.name;
+    expect(f('olomuoc')).toBe('Olomouc'); expect(f('salzburg')).toBe('Salcburk'); expect(f('xyzqwv')).toBeUndefined(); expect(f('ab')).toBeUndefined();
   });
 });

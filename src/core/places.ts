@@ -1,0 +1,28 @@
+import { SearchIndex } from './search';
+
+export interface PlaceRow { kind: 'city' | 'town' | 'village'; name: string; lon: number; lat: number }
+const KINDS = ['city', 'town', 'village'] as const;
+
+/** Řádek = název a rozdíl polohy od předchozího v tisícinách stupně (asi 100 m); druhy odděluje prázdný řádek. */
+export function encodePlaces(rows: PlaceRow[]): string {
+  return KINDS.map((k) => {
+    let x = 0, y = 0;
+    return rows.filter((r) => r.kind === k).sort((a, b) => Math.floor(a.lat * 2) - Math.floor(b.lat * 2) || a.lon - b.lon).map((r) => {
+      const nx = Math.round(r.lon * 1000), ny = Math.round(r.lat * 1000), s = `${r.name.replace(/\s+/g, ' ')}\t${nx - x}\t${ny - y}`;
+      x = nx; y = ny; return s;
+    }).join('\n');
+  }).join('\n\n');
+}
+
+export function decodePlaces(text: string): SearchIndex {
+  const d = { k: [] as string[], n: [] as string[], c: [] as number[], x: [] as number[], y: [] as number[], cities: [''], a: {} };
+  text.split('\n\n').forEach((part, i) => {
+    let x = 0, y = 0;
+    for (const line of part.split('\n')) {
+      const [n, dx, dy] = line.split('\t');
+      if (!dy) continue;
+      x += +dx; y += +dy; d.k.push(KINDS[i]); d.n.push(n); d.c.push(0); d.x.push(x * 100); d.y.push(y * 100);
+    }
+  });
+  return new SearchIndex(d);
+}

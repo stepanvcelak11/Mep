@@ -5,7 +5,7 @@ import { streetPhrase } from './streets';
 
 export type Turn = 'depart' | 'straight' | 'slight-left' | 'slight-right' | 'left' | 'right' | 'sharp-left' | 'sharp-right' | 'uturn' | 'roundabout' | 'exit' | 'arrive' | 'board' | 'alight';
 
-export interface Maneuver { turn: Turn; at: number; index: number; text: string; street: string; exit?: number }
+export interface Maneuver { turn: Turn; at: number; index: number; text: string; street: string; exit?: number; /** Výstup z MHD: kolikátá zastávka od nástupu to je. */ stops?: number }
 
 export interface Step { d: number; /** index prvního bodu */ start: number; /** metr trasy */ at: number }
 

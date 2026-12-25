@@ -37,9 +37,9 @@ export function combine(journey: Journey, segments: Segment[], day: number): Pla
     } else {
       const l = s.leg, pts = l.stops.map((q) => [q.lon, q.lat, 0] as [number, number, number]), cum = cumulative(pts);
       pts.forEach((c, j) => { c[2] = coords.length ? coords[Math.max(0, base - 1)][2] : 0; coords.push(c); time.push((j ? l.stops[j].arr : l.dep) - journey.dep); });
-      const n = l.stops.length - 1, st = n === 1 ? '1 zastávka' : n < 5 ? `${n} zastávky` : `${n} zastávek`;
+      const n = l.stops.length - 1;
       maneuvers.push({ turn: 'board', at: start, index: base, text: `Nastupte: ${vehicleName(l.vehicle).toLowerCase()} ${l.line}, směr ${l.head}`, street: `${l.line} → ${l.head}` });
-      maneuvers.push({ turn: 'alight', at: start + cum[n], index: base + n, text: `Vystupte na zastávce ${l.stops[n].name} (${st})`, street: l.stops[n].name });
+      maneuvers.push({ turn: 'alight', at: start + cum[n], index: base + n, text: `Vystupte na zastávce ${l.stops[n].name}`, street: l.stops[n].name, stops: n });
       at += cum[n]; rides.push([start, at]);
     }
   });
@@ -52,6 +52,13 @@ export function combine(journey: Journey, segments: Segment[], day: number): Pla
     route: { mode: 'foot', coords, dist, time, length: dist[dist.length - 1] ?? 0, duration: journey.arr - journey.dep, up, down, maneuvers, limits, surfaces, hasElevation: false },
     transit: { journey, segments, day }, rides,
   };
+}
+
+/** Kolik zastávek zbývá do výstupu; 1 = vystupuje se na příští. Zastávka je za námi, jakmile ji vůz o kousek přejede. */
+export function stopsLeft(r: Pick<Route, 'dist'>, m: Maneuver, along: number): number {
+  let n = 0;
+  for (let i = m.index; i > m.index - (m.stops ?? 0); i--) if (r.dist[i] > along - 30) n++;
+  return Math.max(1, n);
 }
 
 /** Trasa z hotové čáry (GPX, zpáteční stopa) – bez pokynů k odbočení. */

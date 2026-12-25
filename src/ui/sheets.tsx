@@ -57,7 +57,7 @@ export function Search() {
   const choose = (h: { name: string; lon: number; lat: number }, hit?: SearchHit) => {
     const p = { lon: h.lon, lat: h.lat, label: h.name };
     if (hit) { S.recent.value = [hit, ...S.recent.value.filter((r) => r.lon !== hit.lon)].slice(0, 6); localStorage.setItem('mep-recent', JSON.stringify(S.recent.value)); }
-    if (target >= 0) { setStop(target, p); S.panel.value = 'plan'; } else { S.picked.value = p; S.panel.value = 'point'; S.follow.value = 'free'; getMap().flyTo({ center: [p.lon, p.lat], zoom: Math.max(15, S.view.value.zoom), duration: 700 }); }
+    if (target >= 0) { setStop(target, p); S.panel.value = 'plan'; } else { S.picked.value = p; S.panel.value = 'point'; S.follow.value = 'free'; getMap().flyTo({ center: [p.lon, p.lat], zoom: hit?.away ? 11 : Math.max(15, S.view.value.zoom), duration: 700 }); }
   };
   const fold = q.trim().toLowerCase(), saved = S.points.value.filter((p) => !fold || p.name.toLowerCase().includes(fold));
   const noMaps = S.packsLoaded.value && !S.packs.value.some((p) => p.header.kind === 'map');
@@ -73,11 +73,11 @@ export function Search() {
         {target >= 0 && !q && !kind && <li><button type="button" onClick={() => { S.panel.value = 'plan'; pickOnMap.value = target; S.say('Klepni na místo v mapě'); }}><Icon n="pin" /><span>Vybrat na mapě</span></button></li>}
         {!q && !kind && ROLES.map(([r, t]) => { const p = S.points.value.find((x) => x.role === r); return p ? <li key={r}><button type="button" onClick={() => choose(p)}><Icon n={r} /><span>{t}</span>{S.gps.value && <em>{km(distance(S.gps.value.lon, S.gps.value.lat, p.lon, p.lat))}</em>}</button></li> : null; })}
         {(kind ? [] : saved).filter((p) => q || !p.role).slice(0, 5).map((p) => <li key={p.id}><button type="button" onClick={() => choose(p)}><Icon n="star" /><span>{p.name}<small>Uložený bod</small></span></button></li>)}
-        {(q.trim().length < 2 && !kind ? S.recent.value : hits).map((h) => <li key={`${h.name}${h.lon}`}><button type="button" onClick={() => choose(h, h)}><Icon n={ICON[h.kind] ?? 'pin'} /><span>{h.name}<small>{[h.kind !== 'saved' && h.name !== KIND_LABEL[h.kind] && !kind && KIND_LABEL[h.kind], h.context !== h.name && h.context].filter(Boolean).join(', ')}</small></span>{h.dist !== undefined && <em>{km(distance(...from, h.lon, h.lat))}</em>}</button></li>)}
+        {(q.trim().length < 2 && !kind ? S.recent.value : hits).map((h) => <li key={`${h.name}${h.lon}`}><button type="button" onClick={() => choose(h, h)}><Icon n={ICON[h.kind] ?? 'pin'} /><span>{h.name}<small>{[h.kind !== 'saved' && h.name !== KIND_LABEL[h.kind] && !kind && KIND_LABEL[h.kind], h.context !== h.name && h.context, h.away && 'mapa není stažená'].filter(Boolean).join(', ')}</small></span>{h.dist !== undefined && <em>{km(distance(...from, h.lon, h.lat))}</em>}</button></li>)}
       </ul>
       {kind && !hits.length && !busy && <div class="empty"><p>{noMaps ? 'Zatím nemáš staženou žádnou mapu.' : `${NEARBY[kind].label}: do 30 km ve stažených podrobných mapách nic není.`}</p>{noMaps && <Btn class="primary" icon="download" onClick={go('maps')}>Stáhnout mapu</Btn>}</div>}
       {q.trim().length > 1 && !hits.length && !busy && !saved.length && (noMaps
-        ? <div class="empty"><p>Hledá se v mapách uložených v telefonu a zatím tu žádná není.</p><Btn class="primary" icon="download" onClick={go('maps')}>Stáhnout mapu</Btn></div>
+        ? <div class="empty"><p>Bez stažené mapy se dají najít jen města a obce. Ulice a místa přibydou s mapou.</p><Btn class="primary" icon="download" onClick={go('maps')}>Stáhnout mapu</Btn></div>
         : /https?:/.test(q) ? <div class="empty"><p>V tomhle odkazu souřadnice nejsou. Zkrácené odkazy nejdřív otevři a zkopíruj celou adresu.</p></div>
         : <div class="empty"><p>„{q}“ ve stažených mapách není. Zkus kratší název, nebo stáhni oblast, kde to leží.</p></div>)}
     </div>
@@ -94,7 +94,7 @@ export function PointSheet() {
   if (!p) return null;
   const saved = S.points.value.find((q) => Math.abs(q.lon - p.lon) < 1e-5 && Math.abs(q.lat - p.lat) < 1e-5);
   const title = p.label || info?.label || 'Bod na mapě', place = { ...p, label: title };
-  const me = S.gps.value;
+  const me = S.gps.value, mapped = !S.packsLoaded.value || S.packs.value.some((q) => q.header.kind === 'map' && (q.header.detail ?? 'full') === 'full' && inBBox(q.header.bbox, p.lon, p.lat));
   const share = async () => {
     const url = `${location.origin}${location.pathname}#p=${p.lat.toFixed(5)},${p.lon.toFixed(5)}`, text = `${title}\n${latLon(p.lat, p.lon)}`;
     try { if (navigator.share) await navigator.share({ title, text, url }); else { await navigator.clipboard.writeText(`${text}\n${url}`); S.say('Zkopírováno'); } } catch { /* zrušeno */ }
@@ -108,6 +108,7 @@ export function PointSheet() {
           : <Btn icon="star" onClick={() => { const n = prompt('Název bodu', title); if (n?.trim()) void savePoint({ name: n.trim(), lon: p.lon, lat: p.lat }).then(() => S.say('Bod uložen')); }}>Uložit</Btn>}
         {ROLES.map(([r]) => !S.points.value.some((x) => x.role === r) && <Btn icon={r} onClick={() => void setRole(r, p).then(() => S.say(r === 'home' ? 'Domov uložen. Najdeš ho v hledání.' : 'Práce uložena. Najdeš ji v hledání.'))}>{r === 'home' ? 'Tady bydlím' : 'Tady pracuju'}</Btn>)}
         <Btn icon="share" onClick={() => void share()}>Sdílet</Btn>
+        {!mapped && <Btn icon="download" onClick={() => { areaAt.value = [p.lon, p.lat]; S.panel.value = 'maps'; }}>Stáhnout mapu okolí</Btn>}
         {me && S.settings.value.precise && distance(me.lon, me.lat, p.lon, p.lat) < 60 && <Btn icon="locate" onClick={() => { if (standHere(p.lon, p.lat)) { S.panel.value = 'none'; S.say('Poloha opravena. Platí 10 minut nebo 100 metrů.'); } else S.say('Oprava nejde, GPS je teď příliš nepřesná.'); }}>Tady stojím</Btn>}
       </div>
     </Sheet>
@@ -242,7 +243,7 @@ export function MenuSheet() {
         {item('star', 'Moje trasy', 'Plány na příště, nahrané cesty, body', go('library'))}
         {item('chart', 'Statistiky', 'Kilometry, čas, převýšení a rekordy', go('stats'))}
         {item('download', 'Offline mapy a jízdní řády', S.packs.value.length ? `Staženo: ${mb(S.packs.value.reduce((s, p) => s + p.size, 0))}` : 'Zatím nic staženého', go('maps'))}
-        {item('upload', 'Nahrát soubor', 'GPX, GeoJSON, mapa .mep, GTFS .zip', () => { S.panel.value = 'none'; pickFiles(); })}
+        {item('upload', 'Nahrát soubor', 'GPX, KML, TCX, GeoJSON, mapa .mep, GTFS .zip', () => { S.panel.value = 'none'; pickFiles(); })}
         {item('eye', 'Vzhled', 'Barvy, tvary a ukazatel polohy', go('look'))}
         {item('gear', 'Nastavení', 'Tempo, hlas, poloha, počasí', go('settings'))}
       </ul>
@@ -276,13 +277,32 @@ export function LibrarySheet() {
 
 const frame = (at: [number, number], half: number) => { const b = bboxAround(...at, half); fit([[b[0], b[1]], [b[2], b[3]]]); };
 const SIZES: [number, string][] = [[4000, '8 km'], [7500, '15 km'], [12500, '25 km']];
+/** Kolem čeho nabídnout stažení, když sem člověk přišel z konkrétního místa. */
+const areaAt = signal<[number, number] | null>(null);
+/** Najde město i bez jediné stažené mapy a posune na něj čtverec. */
+function TownFind({ pick }: { pick: (at: [number, number]) => void }) {
+  const [q, setQ] = useState(''), [hits, setHits] = useState<SearchHit[]>([]), [done, setDone] = useState(false);
+  useEffect(() => {
+    let on = true;
+    if (done || q.trim().length < 2) { setHits([]); return; }
+    void call('towns', { q, near: S.nearHere() }).then((r) => { if (on) setHits(r); }, () => {});
+    return () => { on = false; };
+  }, [q, done]);
+  const go = (h?: SearchHit) => { if (h) { (document.activeElement as HTMLElement | null)?.blur(); setQ(h.name); setDone(true); pick([h.lon, h.lat]); } };
+  return <form class="town" onSubmit={(e) => { e.preventDefault(); go(hits[0]); }}>
+    <input type="search" enterkeyhint="search" autocomplete="off" aria-label="Najít město nebo obec" placeholder="Město nebo obec" value={q} onInput={(e) => { setDone(false); setQ(e.currentTarget.value); }} />
+    {hits.length > 0 && <ul class="list">{hits.map((h) => <li key={`${h.name}${h.lon}`}><button type="button" onClick={() => go(h)}><Icon n="pin" /><span>{h.name}</span>{S.gps.value && h.dist !== undefined && <em>{km(h.dist)}</em>}</button></li>)}</ul>}
+  </form>;
+}
 export function MapsSheet() {
   const [space, setSpace] = useState<{ usage?: number; quota?: number } | null>(null), [group, setGroup] = useState<string | null | undefined>();
   useEffect(() => { void navigator.storage?.estimate?.().then(setSpace); }, [S.packs.value]);
-  useEffect(() => { areaHalf.value ??= 7500; return () => { areaHalf.value = null; }; }, []);
+  useEffect(() => { areaHalf.value ??= 7500; return () => { areaHalf.value = null; areaAt.value = null; }; }, []);
   // Ukázat celý čtverec kolem uživatele; bez polohy kolem středu mapy.
   const located = !!S.gps.value;
   useEffect(() => {
+    const want = areaAt.value;
+    if (want) { S.follow.value = 'free'; frame(want, areaHalf.value ?? 7500); return; }
     const g = S.gps.value, at = g ? ([g.lon, g.lat] as [number, number]) : S.view.value.center;
     if (!g && S.view.value.zoom < 9) return;
     S.follow.value = 'free'; frame(at, areaHalf.value ?? 7500);
@@ -310,7 +330,8 @@ export function MapsSheet() {
       {space?.quota && <p class="meta">Aplikace zabírá {mb(space.usage ?? 0)}, k dispozici má {mb(space.quota - (space.usage ?? 0))}.</p>}
 
       <h3>Stáhnout okolí</h3>
-      <p class="meta">Kdekoli v Evropě. Posuň mapu tak, aby čtverec obsahoval, co potřebuješ. Mapu si telefon vyrobí sám z OpenStreetMap, trvá to jednotky minut.</p>
+      <p class="meta">Kdekoli v Evropě. Napiš město, nebo posuň mapu tak, aby čtverec obsahoval, co potřebuješ. Mapu si telefon vyrobí sám z OpenStreetMap, trvá to jednotky minut.</p>
+      <TownFind pick={(at) => { areaAt.value = at; S.follow.value = 'free'; frame(at, areaHalf.value ?? 7500); }} />
       <Seg label="Velikost oblasti" value={areaHalf.value ?? 7500} options={SIZES} set={(v) => { areaHalf.value = v; frame(here, v); }} />
       <div class="row"><Btn class="primary" icon="download" disabled={!!job || !S.online.value} onClick={async () => {
         if (!box) return;

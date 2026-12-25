@@ -3,7 +3,7 @@ import type { OsmData } from './osm';
 import { classifyPlace, displayName, ROAD } from './tags';
 import type { RoadWay } from './builder/graph';
 
-export interface SearchHit { name: string; kind: string; context: string; lon: number; lat: number; dist?: number }
+export interface SearchHit { name: string; kind: string; context: string; lon: number; lat: number; dist?: number; /** Místo z přehledu měst, mapa okolí stažená není. */ away?: boolean }
 
 /** Sloupcový index: druh, název, obec, poloha; `a` = domovní čísla u ulic. */
 interface IndexData {
@@ -107,6 +107,22 @@ export const KIND_LABEL: Record<string, string> = {
 /** Číslo popisné i orientační: „65“ najde „156/65“. */
 const hasHouse = (all: string[], num: string) => { const exact = all.findIndex((h) => h.toLowerCase() === num); return exact >= 0 ? exact : all.findIndex((h) => h.toLowerCase().split('/').includes(num)); };
 
+/** Počet překlepů včetně prohozených písmen; nad `max` vrací víc než `max`. */
+export function editDistance(a: string, b: string, max: number): number {
+  let before: number[] = [], prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i]; let low = i;
+    for (let j = 1; j <= b.length; j++) {
+      let v = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, before[j - 2] + 1);
+      row.push(v); if (v < low) low = v;
+    }
+    if (low > max) return max + 1;
+    before = prev; prev = row;
+  }
+  return prev[b.length];
+}
+
 export class SearchIndex {
   private folded: string[];
   private cityFolded: string[];
@@ -155,6 +171,20 @@ export class SearchIndex {
     }
     if (near) for (const h of out) h.dist = distance(near[0], near[1], h.lon, h.lat);
     return out;
+  }
+
+  /** Záchrana při překlepu („Olomuoc“, „Salzburg“ místo Salcburk): názvy lišící se nejvýš o dvě písmena. */
+  fuzzy(query: string, near: [number, number] | null, limit = 5): SearchHit[] {
+    const q = fold(query.trim()), { d } = this;
+    if (q.length < 4) return [];
+    const max = q.length < 7 ? 1 : 2, found: { i: number; s: number }[] = [];
+    for (let i = 0; i < this.folded.length; i++) {
+      const f = this.folded[i];
+      if (Math.abs(f.length - q.length) > max || !(d.k[i] in PLACE_REACH || d.k[i] === 'street')) continue;
+      const e = editDistance(q, f, max);
+      if (e <= max) found.push({ i, s: e * 1.5 + (RANK[d.k[i]] ?? 5) + (near ? Math.log2(1 + distance(near[0], near[1], d.x[i] / 1e5, d.y[i] / 1e5) / 1000) * 0.6 : 0) });
+    }
+    return found.sort((a, b) => a.s - b.s).slice(0, limit).map(({ i }) => { const lon = d.x[i] / 1e5, lat = d.y[i] / 1e5; return { name: d.n[i], kind: d.k[i], context: d.cities[d.c[i]], lon, lat, ...(near ? { dist: distance(near[0], near[1], lon, lat) } : {}) }; });
   }
 
   /** Nejbližší místa daného druhu, do 30 km. */

@@ -21,8 +21,11 @@
 - 25. 12. Dálkové trasy autem začínají a končí podle podrobné mapy (dřív i stovky metrů od domu), MHD nenabízí spojení, která jsou ve všem horší. Ověřeno Brno → Praha, Brno → Paříž a noční MHD v Praze
 - 25. 12. Stopař: doplnění výpadků GPS podle mapy (s možností vrátit), po uložení se mapa přiblíží na trasu
 - 25. 12. Rychlost s 5× zpomaleným hlavním vláknem na mapě Prahy: mapa za 2,2 s, zásek nejvýš 0,2 s, bez úprav
+- 25. 12. První spuštění: města Evropy a obce Česka přibalené v aplikaci (27 664 míst, asi 240 kB), výběr oblasti podle názvu, odpuštění překlepů
+- 25. 12. Import KML, KMZ a TCX, druh pohybu ze souboru, importovaná trasa se rovnou otevře
+- 25. 12. MHD za jízdy: odpočet zastávek, hlášení příští zastávky, oprava přeskoku na navazující spoj ve stejné ulici
 
 ## Na řadě
-1. První spuštění bez povolené polohy: hledání připravené oblasti podle názvu města
-2. Projít import cizích GPX (Garmin, Strava, Mapy) a chybové hlášky
-3. Navigace MHD: upozornění na výstup a přestup při skutečném průjezdu
+1. Zahraniční města i pod místním jménem (Wien, Firenze), ne jen česky
+2. Navigace: co když uživateli ujede spoj (nabídnout další)
+3. Přehled uložených tras na mapě při větším počtu

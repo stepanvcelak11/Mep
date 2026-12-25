@@ -1,5 +1,5 @@
 import { bearing, type LonLat } from '../core/geo';
-import type { Plan } from '../core/plan';
+import { type Plan, stopsLeft } from '../core/plan';
 import { type Maneuver, THEN } from '../core/routing/maneuvers';
 import { matchRoute, timeAt } from '../core/tracker';
 import { call } from './engine';
@@ -34,13 +34,16 @@ function update(f: Fix) {
   if (!n || n.arrived) return;
   const { route, rides } = n.plan;
   // Bod startu mimo síť: dokud uživatel na trasu nedojde, není to „sejití“.
-  const m = matchRoute(route, f.lon, f.lat, n.along || null, 45);
+  // Kdo sedí ve voze, nemůže být už v dalším spoji, i když ten pojede stejnou ulicí zpátky.
+  const aboard = rides?.find(([a, b]) => n.along > a + 1 && n.along < b - 25);
+  let m = matchRoute(route, f.lon, f.lat, n.along || null, 45, aboard?.[1]);
+  if (aboard && aboard[1] - n.along < 150 && (f.speed ?? 0) < 2.2) { const out = matchRoute(route, f.lon, f.lat, n.along, 45); if (out.off < 25 && out.off < m.off - 15) m = out; } // vystoupil kousek před zastávkou
   const riding = !!rides?.some(([a, b]) => m.along >= a - 80 && m.along <= b + 80);
   const limit = Math.max(route.mode === 'car' ? 45 : 35, Math.min(90, f.acc * 1.5));
   const begun = n.along > 0 || m.off < limit;
   if (m.off > limit && !riding && begun && f.acc < 60) strikes++; else strikes = 0;
   const offRoute = strikes >= 3;
-  const along = m.off > limit && !riding ? n.along : Math.max(m.along, 0);
+  const along = m.off > limit && !riding ? n.along : aboard && m.along <= aboard[1] && n.along - m.along < 150 ? Math.max(m.along, n.along) : Math.max(m.along, 0);
 
   const idx = route.maneuvers.findIndex((x) => x.at > along + 4 && x.turn !== 'depart');
   const next = idx >= 0 ? route.maneuvers[idx] : route.maneuvers[route.maneuvers.length - 1] ?? null;
@@ -54,6 +57,8 @@ function update(f: Fix) {
   nav.value = { ...n, along, off: m.off, offRoute, next, after: route.maneuvers[idx + 1] ?? null, toNext, left, eta, limit: lim, arrived, toward: m.off > 15 ? bearing(f.lon, f.lat, m.lon, m.lat) : null };
   if (arrived) { speak('Jste v cíli.', true); navigator.vibrate?.([200, 100, 200]); dim.value = false; return; }
   if (offRoute) { void reroute(f); return; }
+  // V MHD se počítají zastávky, metry nikomu nic neřeknou.
+  if (next?.stops) { if (riding && toNext > 60 && stopsLeft(route, next, along) === 1 && !announced.has(`${next.index}p`)) { announced.add(`${next.index}p`); announced.add(`${next.at.toFixed(0)}e`); speak(`Příští zastávka ${next.street}. Tam vystupte.`, !fresh()); navigator.vibrate?.([200, 100, 200]); } else if (toNext > 60) return; }
   if (next) announce(next, toNext, f.speed ?? 1.4, along - (route.maneuvers[idx - 1]?.at ?? 0) + toNext, route.maneuvers[idx + 1]);
 }
 const localMidnight = (day: number) => { const d = new Date(day); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).getTime(); };
@@ -65,7 +70,7 @@ function announce({ text, at, turn }: Maneuver, dist: number, speed: number, gap
   const close = Math.max(car ? 45 : 18, speed * 5), early = car ? Math.max(300, speed * 25) : Math.max(60, speed * 22);
   const once = (k: string) => { const id = `${at.toFixed(0)}${k}`; if (announced.has(id)) return false; announced.add(id); return true; };
   // Druhá odbočka v těsném závěsu: říct ji rovnou, na vlastní hlášení by nezbyl čas.
-  const gap = then ? then.at - at : Infinity, quick = then && THEN[then.turn], soon = quick && gap < (car ? Math.max(50, speed * 6) : 20) ? `, pak hned ${quick}` : '';
+  const gap = then ? then.at - at : Infinity, quick = then && !alight && THEN[then.turn], soon = quick && gap < (car ? Math.max(50, speed * 6) : 20) ? `, pak hned ${quick}` : '';
   if (soon) { announced.add(`${then!.at.toFixed(0)}e`); if (gap < Math.max(12, speed * 2)) announced.add(`${then!.at.toFixed(0)}c`); }
   // Příjezd hlásí update().
   if (dist <= close) { announced.add(`${at.toFixed(0)}e`); if (!goalAhead && once('c')) { speak(text + soon, !fresh()); navigator.vibrate?.(alight ? [300, 100, 300] : 120); } }

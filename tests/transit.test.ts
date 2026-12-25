@@ -1,3 +1,4 @@
+import { stopsLeft } from '../src/core/plan';
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { DAY, decodeTimetable, encodeTimetable } from '../src/core/transit/format';
@@ -56,5 +57,12 @@ describe('MHD', () => {
     expect(t.journeys({ ...q, day: D + 2 * DAY })).toEqual([]);
     const night = t.journeys({ ...q, day: D + DAY, time: 600 });
     expect((night[0].legs[1] as RideLeg).line).toBe('N89'); expect(night[0].legs[1].dep).toBe(1800);
+  });
+});
+
+describe('počítání zastávek za jízdy', () => {
+  it('odečítá, jakmile vůz zastávku přejede', () => {
+    const r = { dist: [0, 100, 600, 1100, 1600] }, m = { turn: 'alight', at: 1600, index: 4, text: '', street: 'Cíl', stops: 3 } as const;
+    expect([100, 590, 640, 1100, 1140, 1590].map((a) => stopsLeft(r, m, a))).toEqual([3, 3, 2, 2, 1, 1]);
   });
 });

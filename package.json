@@ -11,6 +11,7 @@
     "pack": "tsx tools/build-pack.ts",
     "transit": "tsx tools/build-transit.ts",
     "catalog": "tsx tools/build-catalog.ts",
+    "places": "tsx tools/build-places.ts",
     "base": "tsx tools/build-base.ts",
     "live": "tsx tools/check-live.ts"
   },

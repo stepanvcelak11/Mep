@@ -2,13 +2,13 @@ import type { FeatureCollection, Position } from 'geojson';
 import { climb, cumulative } from '../core/geo';
 import { fillGaps } from '../core/gaps';
 import { segmentStarts, splitAt, trackDistance } from '../core/stats';
-import { parseGpx, writeGpx } from '../core/gpx';
+import { parseTracks, writeGpx } from '../core/gpx';
 import type { Plan } from '../core/plan';
 import { routeFromCoords } from '../core/plan';
 import { dbAll, dbDel, dbPut, uid } from './db';
 import { call } from './engine';
 import { importPackFile } from './packs';
-import { type Item, items, mode, type Place, points, type SavedPoint, say, settings } from './state';
+import { type Item, itemId, items, mode, nav, panel, type Place, points, type SavedPoint, say, settings } from './state';
 
 const COLORS = ['#7a3fb8', '#0b7a75', '#b83f7a', '#4a5fc1', '#8a5a00'];
 
@@ -76,18 +76,29 @@ export function backup() {
   return share(`mep-zaloha-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify({ mep: 1, items: items.value, points: points.value }), 'application/json');
 }
 
+/** KMZ = zabalené KML. */
+async function unzipKml(f: File): Promise<string> {
+  const { unzipSync, strFromU8 } = await import('fflate');
+  let files: Record<string, Uint8Array>;
+  try { files = unzipSync(new Uint8Array(await f.arrayBuffer()), { filter: (x) => /\.kml$/i.test(x.name) }); } catch { throw new Error('Soubor je poškozený'); }
+  const all = Object.values(files);
+  if (!all.length) throw new Error('V souboru není žádná trasa');
+  return strFromU8(all[0]);
+}
+
 /** Jeden vstup pro všechno: GPX, GeoJSON, zálohu, balíček .mep i GTFS zip. */
 export async function importFiles(files: Iterable<File>) {
+  const added: Item[] = [];
   for (const f of files) try {
     const head = new Uint8Array(await f.slice(0, 4).arrayBuffer()), sig = String.fromCharCode(...head);
-    if (sig === 'MEP1' || sig.startsWith('PK')) { await importPackFile(f); continue; }
-    const text = await f.text(), name = f.name.replace(/\.[^.]+$/, '');
+    if (sig === 'MEP1' || (sig.startsWith('PK') && !/\.kmz$/i.test(f.name))) { await importPackFile(f); continue; }
+    const text = /\.kmz$/i.test(f.name) ? await unzipKml(f) : await f.text(), name = f.name.replace(/\.[^.]+$/, '');
     if (text.trimStart().startsWith('<')) {
-      const g = parseGpx(text);
+      const g = parseTracks(text);
       for (const t of g.tracks) {
         const el = t.coords.map((c) => c[2]).filter((e) => e !== null), cum = trackDistance(t.coords, t.starts);
         const times = t.times.every((x) => x !== null) ? (t.times as number[]) : undefined;
-        await addItem({ kind: t.kind === 'trk' && times ? 'track' : 'route', name: t.name || name, mode: mode.value, coords: splitAt(t.coords, t.starts), times, length: cum[cum.length - 1], up: Math.round(climb(el).up), duration: times && (times[times.length - 1] - times[0]) / 1000, visible: true });
+        added.push(await addItem({ kind: t.kind === 'trk' && times ? 'track' : 'route', name: t.name || name, mode: t.mode ?? mode.value, coords: splitAt(t.coords, t.starts), times, length: cum[cum.length - 1], up: Math.round(climb(el).up), duration: times && (times[times.length - 1] - times[0]) / 1000, visible: true }));
       }
       for (const p of g.points) await savePoint(p);
       say(`Importováno: ${[g.tracks.length && `${g.tracks.length}× trasa`, g.points.length && `${g.points.length}× bod`].filter(Boolean).join(', ')}`);
@@ -100,9 +111,11 @@ export async function importFiles(files: Iterable<File>) {
       } else if (j.type === 'FeatureCollection' || j.type === 'Feature') {
         const fc = (j.type === 'Feature' ? { type: 'FeatureCollection', features: [j] } : j) as FeatureCollection;
         const lines: Position[][] = fc.features.flatMap((x) => (x.geometry?.type === 'LineString' ? [x.geometry.coordinates] : x.geometry?.type === 'MultiLineString' ? x.geometry.coordinates : []));
-        await addItem({ kind: 'overlay', name, mode: mode.value, coords: lines.map((l) => l.map((p) => [p[0], p[1], p[2] ?? null])), length: lines.reduce((s, l) => s + (cumulative(l).at(-1) ?? 0), 0), up: 0, geojson: fc, visible: true });
+        added.push(await addItem({ kind: 'overlay', name, mode: mode.value, coords: lines.map((l) => l.map((p) => [p[0], p[1], p[2] ?? null])), length: lines.reduce((s, l) => s + (cumulative(l).at(-1) ?? 0), 0), up: 0, geojson: fc, visible: true }));
         say(`Vrstva „${name}“ přidána`);
       } else throw new Error('Neznámý formát');
     }
   } catch (e) { say(`${f.name}: ${e instanceof SyntaxError ? 'Neznámý formát souboru' : (e as Error).message}`); }
+  // Jednu trasu rovnou ukázat, u víc souborů by se přepínaly pod rukama.
+  if (added.length === 1 && added[0].length > 0 && !nav.value) { itemId.value = added[0].id; panel.value = 'item'; }
 }

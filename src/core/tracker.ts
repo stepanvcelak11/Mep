@@ -5,9 +5,9 @@ export interface Match { along: number; off: number; index: number; lon: number;
 
 /**
  * Poloha na trase. Hledá nejdřív kousek před posledním místem, aby se u okruhů
- * a tras tam a zpět nepřeskočilo na jinou část.
+ * a tras tam a zpět nepřeskočilo na jinou část. Za `until` se nedívá vůbec (výstup z MHD ještě nebyl).
  */
-export function matchRoute(r: Pick<Route, 'coords' | 'dist'>, lon: number, lat: number, last: number | null, tolerance = 40): Match {
+export function matchRoute(r: Pick<Route, 'coords' | 'dist'>, lon: number, lat: number, last: number | null, tolerance = 40, until = Infinity): Match {
   const scan = (from: number, to: number) => {
     let best: Match = { along: 0, off: Infinity, index: 0, lon, lat };
     for (let i = 1; i < r.coords.length; i++) {
@@ -23,8 +23,8 @@ export function matchRoute(r: Pick<Route, 'coords' | 'dist'>, lon: number, lat: 
     if (head.off < tolerance) return head;
     return scan(0, Infinity);
   }
-  const near = scan(last - 60, last + 400);
-  return near.off <= tolerance ? near : ((w) => (w.off < tolerance ? w : near.off < Infinity ? near : w))(scan(last - 60, Infinity));
+  const near = scan(last - 60, Math.min(until, last + 400));
+  return near.off <= tolerance ? near : ((w) => (w.off < tolerance ? w : near.off < Infinity ? near : w))(scan(last - 60, until));
 }
 
 /** Zbývající čas podle plánu od daného metru trasy. */

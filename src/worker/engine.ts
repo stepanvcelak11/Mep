@@ -10,10 +10,11 @@ import type { RouteOptions } from '../core/routing/profiles';
 import { type Local, refine } from '../core/routing/haul';
 import { type Route, RouteError, Router } from '../core/routing/router';
 import { APART, stitch } from '../core/routing/stitch';
-import { type SearchHit, SearchIndex } from '../core/search';
+import { fold, type SearchHit, SearchIndex } from '../core/search';
 import { decodeTimetable } from '../core/transit/format';
 import { packTransit } from '../core/transit/pack';
 import { Transit } from '../core/transit/raptor';
+import { decodePlaces } from '../core/places';
 import { fetchOverpass, fetchTerrarium } from './overpass';
 import { listPacks, removePack, savePack } from './storage';
 
@@ -43,6 +44,10 @@ const routerOf = (p: Pack) => lazy(routers, p, async () => {
   return new Router(g, await demOf(p));
 }, 3);
 const indexOf = (p: Pack) => lazy(indexes, p, async () => SearchIndex.decode(await p.read('search')));
+/** Města Evropy a obce Česka jsou v aplikaci vždy, i bez stažené mapy. */
+let places: Promise<SearchIndex> | null = null;
+const placesOf = () => (places ??= fetch(new URL('../core/places.txt', import.meta.url)).then(async (r) => { if (!r.ok) throw new Error(); return decodePlaces(await r.text()); }).catch((e) => { places = null; throw e; }));
+const detailed = (at: LonLat) => covering([at]).some((p) => (p.header.detail ?? 'full') === 'full');
 const transitOf = (p: Pack) => lazy(transits, p, async () => new Transit(decodeTimetable(await p.read('timetable'))), 2);
 
 const LEVEL = { full: 0, roads: 1, main: 2 };
@@ -231,8 +236,22 @@ const api = {
       const k = `${h.name}|${h.lon.toFixed(2)}|${h.lat.toFixed(2)}`;
       if (!seen.has(k)) { seen.add(k); out.push(h); }
     }
-    return out.slice(0, 15);
+    const far = (await placesOf().then((x) => x.find(a.q, a.near, 8), () => [])).filter((h) => !detailed([h.lon, h.lat]));
+    const extra = far.filter((h) => !out.some((o) => o.name === h.name && distance(o.lon, o.lat, h.lon, h.lat) < 5000)).slice(0, 5).map((h) => ({ ...h, away: true }));
+    for (const o of out) if (far.some((h) => o.name === h.name && distance(o.lon, o.lat, h.lon, h.lat) < 5000)) o.away = true;
+    if (!out.length && !extra.length) {
+      const near = (await Promise.all(maps().map(async (p) => (await indexOf(p)).fuzzy(a.q, a.near)))).flat(), towns = (await placesOf().then((x) => x.fuzzy(a.q, a.near), () => [])).map((h) => ({ ...h, away: !detailed([h.lon, h.lat]) }));
+      return [...towns, ...near].filter((h, i, l) => l.findIndex((o) => o.name === h.name && distance(o.lon, o.lat, h.lon, h.lat) < 5000) === i).slice(0, 8);
+    }
+    // „Salzburg“ je u nás Salcburk: když tak nic nezačíná, nabídnout i města, která se píšou podobně.
+    const q = fold(a.q.trim()), alike = [...out, ...extra].some((h) => fold(h.name).startsWith(q)) ? [] : (await placesOf().then((x) => x.fuzzy(a.q, a.near, 2), () => [])).filter((h) => h.kind !== 'village').map((h) => ({ ...h, away: !detailed([h.lon, h.lat]) }));
+    // Přesně napsané město patří nahoru, i když se podle něj jmenuje spousta ulic.
+    const exact = extra.filter((h) => fold(h.name) === fold(a.q.trim())), rest = extra.filter((h) => !exact.includes(h));
+    return [...alike, ...out.slice(0, 2), ...exact, ...out.slice(2, 15 - exact.length), ...rest].slice(0, 15);
   },
+
+  /** Jen města a obce, pro výběr oblasti ke stažení. */
+  async towns(a: { q: string; near: LonLat | null }): Promise<SearchHit[]> { const x = await placesOf(), r = x.find(a.q, a.near, 6); return r.some((h) => fold(h.name).startsWith(fold(a.q.trim()))) ? r : [...x.fuzzy(a.q, a.near, 3), ...r].slice(0, 6); },
 
   async nearby(a: { kinds: string[]; at: LonLat }): Promise<SearchHit[]> {
     const all = (await Promise.all(maps().filter((p) => (p.header.detail ?? 'full') === 'full').map(async (p) => (await indexOf(p)).nearby(a.kinds, a.at)))).flat().sort((x, y) => x.dist! - y.dist!);
@@ -242,7 +261,7 @@ const api = {
 
   async describe(a: { at: LonLat }): Promise<{ label: string; ele: number | null }> {
     const p = covering([a.at])[0];
-    if (!p) return { label: '', ele: null };
+    if (!p) return { label: await placesOf().then((x) => x.describe(a.at[0], a.at[1]), () => ''), ele: null };
     const e = (await demOf(p))?.at(a.at[0], a.at[1]) ?? NaN;
     return { label: (await indexOf(p)).describe(a.at[0], a.at[1]), ele: Number.isFinite(e) ? Math.round(e) : null };
   },
