@@ -1,6 +1,7 @@
 import { angleDiff, bearing, type LonLat } from '../geo';
 import { F, ROAD } from '../tags';
 import type { Graph, Mode } from './graph';
+import { streetPhrase } from './streets';
 
 export type Turn = 'depart' | 'straight' | 'slight-left' | 'slight-right' | 'left' | 'right' | 'sharp-left' | 'sharp-right' | 'uturn' | 'roundabout' | 'exit' | 'arrive' | 'board' | 'alight';
 
@@ -12,6 +13,11 @@ const TEXT: Record<Turn, string> = {
   depart: 'Vyrazte', straight: 'Pokračujte rovně', 'slight-left': 'Držte se vlevo', 'slight-right': 'Držte se vpravo', left: 'Odbočte vlevo', right: 'Odbočte vpravo',
   'sharp-left': 'Odbočte ostře vlevo', 'sharp-right': 'Odbočte ostře vpravo', uturn: 'Otočte se', roundabout: 'Na kruhovém objezdu', exit: 'Sjeďte', arrive: 'Jste v cíli',
   board: 'Nastupte', alight: 'Vystupte',
+};
+
+/** Druhý pokyn hned za prvním: „Odbočte vpravo, pak hned vlevo“. */
+export const THEN: Partial<Record<Turn, string>> = {
+  'slight-left': 'mírně vlevo', 'slight-right': 'mírně vpravo', left: 'vlevo', right: 'vpravo', 'sharp-left': 'ostře vlevo', 'sharp-right': 'ostře vpravo', roundabout: 'na kruhový objezd', exit: 'sjeďte',
 };
 
 /** „R\tJméno“ → čitelný název; pro auto s číslem silnice. */
@@ -32,9 +38,13 @@ function classify(a: number): Turn {
 export function buildManeuvers(g: Graph, steps: Step[], coords: [number, number, number][], dist: number[], mode: Mode, points: LonLat[]): Maneuver[] {
   const out: Maneuver[] = [];
   if (!steps.length) return out;
+  let current = '';
   const nm = (s: Step) => streetName(g.names[g.name[s.d >> 1]], mode);
   const add = (turn: Turn, s: Step, street: string, extra = '', exit?: number) => {
-    const text = turn === 'arrive' || turn === 'depart' || !street ? TEXT[turn] + extra : `${TEXT[turn]}${extra}${turn === 'straight' ? ' po' : ' na'} ${street}`;
+    const where = street && streetPhrase(g.names[g.name[s.d >> 1]], g.flags[s.d >> 1] & F.CLASS, turn === 'straight' || turn === 'depart');
+    // Na náměstích a v zatáčkách ulice pokračuje: jméno už zaznělo.
+    const text = !where || street === current ? TEXT[turn] + extra : `${TEXT[turn]}${extra} ${where}`;
+    current = street;
     out.push({ turn, at: s.at, index: s.start, text, street, exit });
   };
   /** Azimut kousek před/za bodem – ignoruje drobné zuby v geometrii. */
@@ -45,7 +55,7 @@ export function buildManeuvers(g: Graph, steps: Step[], coords: [number, number,
   };
 
   add('depart', steps[0], nm(steps[0]));
-  out[0].text = out[0].street ? `Vyrazte po ${out[0].street}` : `Vyrazte na ${compass(look(0, 1))}`;
+  if (!out[0].street) out[0].text = `Vyrazte na ${compass(look(0, 1))}`;
   for (let i = 1; i < steps.length; i++) {
     const p = steps[i - 1], s = steps[i];
     const pf = g.flags[p.d >> 1], f = g.flags[s.d >> 1];

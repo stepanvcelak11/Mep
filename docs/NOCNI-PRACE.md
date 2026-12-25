@@ -17,6 +17,9 @@
 - 25. 12. „Co je poblízku“: nejbližší voda, WC, jídlo, obchod, lékárna, zastávka a další, offline
 - 25. 12. Zkouška na skutečných mapách Česka: opraveno hledání trasy k ulicím, kam se nesmí odbočit, adresy podle orientačního čísla jsou první, čitelnější mapa města pro chůzi
 - 25. 12. Aplikace se nasazuje za pár minut, mapy se staví zvlášť
+- 25. 12. Projeté celé cesty Brnem autem, na kole i pěšky: hlas skloňuje ulice, spojí dvě odbočky těsně za sebou, v centru pěšky nemluví zbytečně, přepočet po sejití z trasy funguje
 
 ## Na řadě
-1. Zkušební projekce celé cesty: navigace s hlasem od startu do cíle na skutečné trase
+1. První spuštění: poradit nejbližší připravenou oblast, i když poloha není povolená
+2. Totéž ověřit pro Prahu a MHD Praha
+3. Dlouhé trasy po Evropě: přechod mezi podrobnou mapou a hlavními silnicemi

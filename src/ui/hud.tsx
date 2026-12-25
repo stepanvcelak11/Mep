@@ -27,7 +27,7 @@ export function NavHud() {
   const ride = n.plan.transit && n.next?.turn === 'alight' ? n.plan.transit.segments.find((x) => x.type === 'ride' && n.next!.text.includes(x.leg.stops[x.leg.stops.length - 1].name)) : null;
   const top = n.arrived ? <><TurnIcon t="arrive" /><div><strong>Jste v cíli</strong><span>{n.name}</span></div></>
     : n.offRoute || n.off > 45 && n.along > 0 && !ride ? <>{n.toward !== null && !n.rerouting ? <span class="turn" style={{ transform: `rotate(${n.toward - (f?.heading ?? S.view.value.bearing)}deg)` }}><Icon n="arrow" size={48} /></span> : <Icon n="refresh" size={44} />}<div><strong>{offText(n.off)}</strong><span>{n.rerouting ? 'Počítám novou trasu…' : n.toward !== null ? `Trasa je na ${side(n.toward)}` : 'Vrať se na čáru'}</span></div></>
-      : n.next && <><TurnIcon t={n.next.turn} /><div><strong>{near(n.toNext)}</strong><span>{n.next.turn === 'arrive' ? 'Cíl' : [n.next.exit && `${n.next.exit}. výjezd`, n.next.street].filter(Boolean).join(' · ') || n.next.text}</span>{n.after && n.after.turn !== 'arrive' && n.after.at - n.next.at < (car ? 250 : 60) && <small>pak {n.after.text.toLowerCase()}</small>}</div></>;
+      : n.next && <><TurnIcon t={n.next.turn} /><div><strong>{near(n.toNext)}</strong><span>{n.next.turn === 'arrive' ? 'Cíl' : [n.next.exit && `${n.next.exit}. výjezd`, n.next.street].filter(Boolean).join(' · ') || n.next.text}</span>{n.after && n.after.turn !== 'arrive' && n.after.at - n.next.at < (car ? 250 : 60) && <small>pak {n.after.text[0].toLowerCase() + n.after.text.slice(1)}</small>}</div></>;
   if (S.dim.value) {
     return (
       <button type="button" class={`dim ${over ? 'over' : ''}`} onClick={() => { S.dim.value = false; }}>

@@ -1,5 +1,6 @@
 import { bearing, type LonLat } from '../core/geo';
 import type { Plan } from '../core/plan';
+import { type Maneuver, THEN } from '../core/routing/maneuvers';
 import { matchRoute, timeAt } from '../core/tracker';
 import { call } from './engine';
 import { near } from './format';
@@ -12,10 +13,13 @@ let announced = new Set<string>();
 let strikes = 0;
 let goal: LonLat[] = [];
 let lastReroute = 0;
+let started = 0;
+/** Úvodní pokyn ještě zní, další ho nesmí utnout. */
+const fresh = () => Date.now() - started < 4000;
 
 export function startNav(p: Plan, name: string, via: LonLat[] = []) {
   unlockVoice(); startGps(); askSensors();
-  announced = new Set(); strikes = 0; lastReroute = 0;
+  announced = new Set(); strikes = 0; lastReroute = 0; started = Date.now();
   const end = p.route.coords[p.route.coords.length - 1];
   goal = [...via, [end[0], end[1]]];
   nav.value = { plan: p, along: 0, off: 0, offRoute: false, next: p.route.maneuvers[1] ?? p.route.maneuvers[0] ?? null, after: null, toNext: 0, left: p.route.length, eta: Date.now() + p.route.duration * 1000, limit: 0, rerouting: false, arrived: false, name, toward: null };
@@ -50,16 +54,23 @@ function update(f: Fix) {
   nav.value = { ...n, along, off: m.off, offRoute, next, after: route.maneuvers[idx + 1] ?? null, toNext, left, eta, limit: lim, arrived, toward: m.off > 15 ? bearing(f.lon, f.lat, m.lon, m.lat) : null };
   if (arrived) { speak('Jste v cíli.', true); navigator.vibrate?.([200, 100, 200]); dim.value = false; return; }
   if (offRoute) { void reroute(f); return; }
-  if (next) announce(next.text, next.at, toNext, f.speed ?? 1.4, next.turn === 'alight');
+  if (next) announce(next, toNext, f.speed ?? 1.4, along - (route.maneuvers[idx - 1]?.at ?? 0) + toNext, route.maneuvers[idx + 1]);
 }
 const localMidnight = (day: number) => { const d = new Date(day); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).getTime(); };
 
-function announce(text: string, at: number, dist: number, speed: number, alight: boolean) {
+/** `gapBefore` = jak dlouhý kus vede k pokynu od předchozího. */
+function announce({ text, at, turn }: Maneuver, dist: number, speed: number, gapBefore: number, then?: Maneuver) {
+  const alight = turn === 'alight', goalAhead = turn === 'arrive';
   const car = nav.value?.plan.route.mode === 'car' || alight;
   const close = Math.max(car ? 45 : 18, speed * 5), early = car ? Math.max(300, speed * 25) : Math.max(60, speed * 22);
   const once = (k: string) => { const id = `${at.toFixed(0)}${k}`; if (announced.has(id)) return false; announced.add(id); return true; };
-  if (dist <= close) { announced.add(`${at.toFixed(0)}e`); if (once('c')) { speak(text, true); navigator.vibrate?.(alight ? [300, 100, 300] : 120); } }
-  else if (dist <= early && once('e')) speak(`Za ${sayDistance(dist)}: ${text}`);
+  // Druhá odbočka v těsném závěsu: říct ji rovnou, na vlastní hlášení by nezbyl čas.
+  const gap = then ? then.at - at : Infinity, quick = then && THEN[then.turn], soon = quick && gap < (car ? Math.max(50, speed * 6) : 20) ? `, pak hned ${quick}` : '';
+  if (soon) { announced.add(`${then!.at.toFixed(0)}e`); if (gap < Math.max(12, speed * 2)) announced.add(`${then!.at.toFixed(0)}c`); }
+  // Příjezd hlásí update().
+  if (dist <= close) { announced.add(`${at.toFixed(0)}e`); if (!goalAhead && once('c')) { speak(text + soon, !fresh()); navigator.vibrate?.(alight ? [300, 100, 300] : 120); } }
+  // Pěšky v centru je odbočka každou chvíli, tam stačí jedno hlášení těsně před ní.
+  else if (dist <= early && once('e') && (car || gapBefore > 90)) speak(goalAhead ? `Za ${sayDistance(dist)} jste v cíli` : `Za ${sayDistance(dist)}: ${text}`);
 }
 
 async function reroute(f: Fix) {
@@ -76,7 +87,7 @@ async function reroute(f: Fix) {
     if (!nav.value) return;
     announced = new Set(); strikes = 0;
     nav.value = { ...nav.value, plan: p, along: 0, off: 0, offRoute: false, rerouting: false };
-    speak('Trasa přepočítána.', true);
+    speak('Trasa přepočítána.', true); started = Date.now();
     if (gps.value) update(gps.value);
   } catch (e) { if (nav.value) nav.value = { ...nav.value, rerouting: false }; say((e as Error).message); }
 }

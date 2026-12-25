@@ -1,3 +1,5 @@
+import { ROAD } from '../src/core/tags';
+import { streetPhrase } from '../src/core/routing/streets';
 import { OsmData } from '../src/core/osm';
 import { buildSearch, SearchIndex } from '../src/core/search';
 import { describe, expect, it } from 'vitest';
@@ -65,4 +67,30 @@ it('poblízku: nejbližší místa daného druhu a hledání podle druhu', () =>
   expect(s.nearby(['shop'], [16.6, 49.2])).toHaveLength(1);
   expect(s.find('lékárna', [16.6, 49.2]).map((h) => h.name)).toContain('U Anděla');
   expect(s.find('lékárna ves', [16.6, 49.2])).toHaveLength(2);
+});
+
+describe('pokyny česky', () => {
+  it('skloňuje názvy ulic', () => {
+    const on = (n: string, cls: number = ROAD.residential) => [streetPhrase(n, cls), streetPhrase(n, cls, true)];
+    expect(on('Pekařská')).toEqual(['na Pekařskou', 'po Pekařské']);
+    expect(on('Husova')).toEqual(['na Husovu', 'po Husově']);
+    expect(on('Údolní')).toEqual(['na Údolní', 'po Údolní']);
+    expect(on('Cejl')).toEqual(['do ulice Cejl', 'ulicí Cejl']);
+    expect(on('U Nemocnice')).toEqual(['do ulice U Nemocnice', 'ulicí U Nemocnice']);
+    expect(on('Dominikánské náměstí')).toEqual(['na Dominikánské náměstí', 'po Dominikánském náměstí']);
+    expect(on('Mendlovo náměstí')[1]).toBe('po Mendlově náměstí');
+    expect(on('náměstí Svobody')).toEqual(['na náměstí Svobody', 'po náměstí Svobody']);
+    expect(on('Vinohradská třída')).toEqual(['na Vinohradskou třídu', 'po Vinohradské třídě']);
+    expect(on('třída Kpt. Jaroše')).toEqual(['na třídu Kpt. Jaroše', 'po třídě Kpt. Jaroše']);
+    expect(on('Zelný trh')).toEqual(['na Zelný trh', 'přes Zelný trh']);
+    expect(on('Naučná stezka Bobrava', ROAD.path)).toEqual(['na Naučnou stezku Bobrava', 'po Naučné stezce Bobrava']);
+    expect(on('Singletrail Jelenice', ROAD.path)[0]).toBe('na trasu Singletrail Jelenice');
+    expect(on('Städtle')[0]).toBe('do ulice Städtle');
+  });
+  it('na hlavních tazích říká číslo', () => {
+    expect(streetPhrase('42\tVMO Brno, MÚK Svitavská radiála', ROAD.trunk, true)).toBe('po silnici 42');
+    expect(streetPhrase('D1\tBrněnská', ROAD.motorway)).toBe('na D1');
+    expect(streetPhrase('373\tJedovnická', ROAD.secondary)).toBe('na Jedovnickou');
+    expect(streetPhrase('602;523\t', ROAD.secondary)).toBe('na silnici 602');
+  });
 });
