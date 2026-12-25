@@ -37,7 +37,7 @@ jobs:
           sudo fallocate -l 12G /swap-mep && sudo chmod 600 /swap-mep && sudo mkswap /swap-mep > /dev/null && sudo swapon /swap-mep && free -m
           sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool jq
           npm ci
-          curl -fsSL --retry 4 -o cz.osm.pbf https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf
+          curl --retry 8 --retry-delay 20 --retry-all-errors --connect-timeout 20 -fsSL -o cz.osm.pbf https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf
           tools/build-regions.sh cz.osm.pbf out
       - run: ls -lh out
 

@@ -23,6 +23,9 @@ type Progress = (label: string, fraction: number | null) => void;
 
 let packs: Pack[] = [];
 /** Rozbalené části balíčků. Grafy jsou velké, proto se drží jen poslední dva. */
+const TOWN = new Set(['city', 'town', 'village', 'hamlet']);
+/** Začíná tak název, česky nebo u města i místně (Salcburk, Salzburg)? */
+const called = (h: SearchHit, q: string) => fold(h.name).startsWith(q) || (TOWN.has(h.kind) && fold(h.context).startsWith(q));
 const routers = new Map<string, Promise<Router>>();
 const dems = new Map<string, Promise<Dem | null>>();
 const indexes = new Map<string, Promise<SearchIndex>>();
@@ -244,14 +247,14 @@ const api = {
       return [...towns, ...near].filter((h, i, l) => l.findIndex((o) => o.name === h.name && distance(o.lon, o.lat, h.lon, h.lat) < 5000) === i).slice(0, 8);
     }
     // „Salzburg“ je u nás Salcburk: když tak nic nezačíná, nabídnout i města, která se píšou podobně.
-    const q = fold(a.q.trim()), alike = [...out, ...extra].some((h) => fold(h.name).startsWith(q)) ? [] : (await placesOf().then((x) => x.fuzzy(a.q, a.near, 2), () => [])).filter((h) => h.kind !== 'village').map((h) => ({ ...h, away: !detailed([h.lon, h.lat]) }));
+    const q = fold(a.q.trim()), alike = [...out, ...extra].some((h) => called(h, q)) ? [] : (await placesOf().then((x) => x.fuzzy(a.q, a.near, 2), () => [])).filter((h) => h.kind !== 'village').map((h) => ({ ...h, away: !detailed([h.lon, h.lat]) }));
     // Přesně napsané město patří nahoru, i když se podle něj jmenuje spousta ulic.
-    const exact = extra.filter((h) => fold(h.name) === fold(a.q.trim())), rest = extra.filter((h) => !exact.includes(h));
+    const exact = extra.filter((h) => fold(h.name) === q || (TOWN.has(h.kind) && fold(h.context) === q)), rest = extra.filter((h) => !exact.includes(h));
     return [...alike, ...out.slice(0, 2), ...exact, ...out.slice(2, 15 - exact.length), ...rest].slice(0, 15);
   },
 
   /** Jen města a obce, pro výběr oblasti ke stažení. */
-  async towns(a: { q: string; near: LonLat | null }): Promise<SearchHit[]> { const x = await placesOf(), r = x.find(a.q, a.near, 6); return r.some((h) => fold(h.name).startsWith(fold(a.q.trim()))) ? r : [...x.fuzzy(a.q, a.near, 3), ...r].slice(0, 6); },
+  async towns(a: { q: string; near: LonLat | null }): Promise<SearchHit[]> { const x = await placesOf(), r = x.find(a.q, a.near, 6); const q = fold(a.q.trim()), same = (h: SearchHit) => fold(h.name) === q || fold(h.context) === q; return r.some((h) => called(h, q)) ? [...r.filter(same), ...r.filter((h) => !same(h))] : [...x.fuzzy(a.q, a.near, 3), ...r].filter((h, i, l) => l.findIndex((o) => o.name === h.name && distance(o.lon, o.lat, h.lon, h.lat) < 5000) === i).slice(0, 6); },
 
   async nearby(a: { kinds: string[]; at: LonLat }): Promise<SearchHit[]> {
     const all = (await Promise.all(maps().filter((p) => (p.header.detail ?? 'full') === 'full').map(async (p) => (await indexOf(p)).nearby(a.kinds, a.at)))).flat().sort((x, y) => x.dist! - y.dist!);

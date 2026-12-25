@@ -12,9 +12,9 @@ Melilla	-36565	368
 Rethymno	27415	76
 Iraklion	659	-29
 Ágios Nikólaos	585	-148
-Kyrenia	7603	149
-Nikósie	43	-165
-Famagusta	575	-54
+Kyrenia	7603	149	Girne
+Nikósie	43	-165	Λευκωσία - Lefkoşa
+Famagusta	575	-54	Gazimağusa
 Ceuta	-39243	767
 Valletta	19818	11
 Chania	9505	-387
@@ -54,7 +54,7 @@ Dos Hermanas	72	-105
 Granada	2323	-110
 Agrigento	17175	138
 Caltanissetta	488	178
-Syrakusy	1228	-425
+Syrakusy	1228	-425	Siracusa
 Kalamata	6820	-28
 Sparta	319	37
 Muğla	5934	141
@@ -101,7 +101,7 @@ Beja	647	-358
 Reguengos de Monsaraz	330	409
 Moura	85	-283
 Elx / Elche	6751	124
-Alicante	211	79
+Alicante	211	79	Alacant / Alicante
 Trapani	13004	-327
 Palermo	836	94
 Messina	2202	83
@@ -110,7 +110,7 @@ Mesolongi	5788	265
 Patras	307	-123
 Aigio	350	5
 Chalkida	1510	211
-Smyrna	3533	-43
+Smyrna	3533	-43	İzmir
 Aksaray	6899	-48
 Malatya	4292	-22
 Bitlis	3789	53
@@ -124,7 +124,7 @@ Costa da Caparica	3	-114
 Odivelas	55	145
 Loures	11	41
 Almada	10	-148
-Lisabon	21	25
+Lisabon	21	25	Lisboa
 Amora	21	-78
 Seixal	9	12
 Sacavém	2	153
@@ -172,7 +172,7 @@ Abrantes	270	-2
 Ponte de Sor	189	-211
 Portalegre	576	39
 Cáceres	1061	184
-Valencie	5996	-5
+Valencie	5996	-5	València
 Casteddu/Cagliari	9489	-253
 Cosenza	7137	93
 Crotone	877	-229
@@ -276,7 +276,7 @@ San Sebastián de los Reyes	10	7
 Guadalajara	461	86
 Tàttari/Sassari	11726	90
 Giugliano in Campania	5640	205
-Neapol	48	-92
+Neapol	48	-92	Napoli
 Salerno	510	-156
 Avellino	30	234
 Potenza	1013	-276
@@ -373,9 +373,9 @@ Barletta	744	-140
 Andria	8	-94
 Trani	124	50
 Bari	443	-152
-Drač	2584	187
+Drač	2584	187	Durrës
 Kamëz	314	71
-Tirana	58	-56
+Tirana	58	-56	Tiranë
 Elbasan	264	-215
 Ohrid	720	4
 Bitola	528	-85
@@ -415,7 +415,7 @@ Sabadell	98	-17
 Mataró	337	-6
 Girona	375	439
 Ajaccio	5918	-53
-Řím	3745	-33
+Řím	3745	-33	Roma
 Frosinone	868	-252
 Campobasso	1309	-81
 Gostivar	6248	232
@@ -427,7 +427,7 @@ Kochani	217	184
 Smolyan	2302	-346
 Kardzhali	659	69
 Chaskovo	184	291
-Drinopol	1003	-259
+Drinopol	1003	-259	Edirne
 Kırklareli	665	61
 Bartın	5113	-102
 Vigo	-41062	603
@@ -446,8 +446,8 @@ Budva	4636	-181
 Cetinje	83	101
 Bar	170	-292
 Podgorica	167	344
-Skadar	250	-374
-Đakovica	920	312
+Skadar	250	-374	Shkodër
+Đakovica	920	312	Gjakovë
 Prizren	304	-167
 Tetovo	237	-206
 Ferizaj	180	361
@@ -474,8 +474,8 @@ Dubrovník	4396	-12
 Trebinje	251	63
 Nikšić	604	62
 Pejë	1340	-115
-Kosovska Mitrovica	577	220
-Priština	298	-215
+Kosovska Mitrovica	577	220	Mitrovicë
+Priština	298	-215	Prishtinë
 Podujevë	29	244
 Vranje	705	-354
 Leskovac	48	441
@@ -519,14 +519,14 @@ Nîmes	483	226
 Avignon	446	112
 Aix-en-Provence	641	-419
 Nice	1821	171
-Monako	153	30
+Monako	153	30	Monaco
 Imperia	608	155
 Livorno	2280	-335
 Pisa	93	165
 Lucca	101	127
 Pistoia	414	91
 Prato	180	-53
-Florencie	159	-111
+Florencie	159	-111	Firenze
 Pesaro	1657	140
 Ancona	604	-293
 Šibenik	2377	117
@@ -550,10 +550,10 @@ Dobrič	1307	43
 Mangalia	753	246
 Cuneo	-21035	575
 Savona	933	-82
-Janov	453	99
+Janov	453	99	Genova
 La Spezia	888	-304
 Massa	318	-67
-Boloň	1203	458
+Boloň	1203	458	Bologna
 Forlì	698	-271
 Ravenna	161	193
 Cesena	40	-280
@@ -569,7 +569,7 @@ Craiova	452	296
 Caracal	549	-207
 Slatina	17	318
 Roșiorii de Vede	632	-322
-Bukurešť	1108	328
+Bukurešť	1108	328	București
 Oltenița	538	-345
 Silistra	619	27
 Călăraşi	71	78
@@ -604,18 +604,18 @@ Drăgășani	1296	-142
 Pitești	608	198
 Târgoviște	591	70
 Moreni	182	56
-Ploješť	379	-41
+Ploješť	379	-41	Ploiești
 Urziceni	608	-225
 Slobozia	730	-153
 Sevastopol	6160	41
 Simferopol	580	347
 Saint-Étienne	-29715	488
 Grenoble	1349	-252
-Turín	1946	-120
+Turín	1946	-120	Torino
 Vercelli	741	257
 Novara	197	121
 Pavia	535	-260
-Milán	35	278
+Milán	35	278	Milano
 Lodi	312	-150
 Piacenza	193	-261
 Cremona	330	80
@@ -623,11 +623,11 @@ Mantova	767	24
 Verona	200	282
 Rovigo	797	-369
 Padova	84	338
-Benátky	462	29
+Benátky	462	29	Venezia
 Rijeka	2107	-110
 Karlovac	1107	162
 Sisak	826	0
-Slavonský Brod	1638	-331
+Slavonský Brod	1638	-331	Slavonski Brod
 Vinkovci	792	130
 Nový Sad	1040	-33
 Zrenjanin	546	125
@@ -667,13 +667,13 @@ Vicenza	1328	9
 Treviso	698	117
 Pordenone	414	290
 Gorizia	965	-12
-Terst	152	-294
-Záhřeb	2200	163
-Bělovar	865	86
+Terst	152	-294	Trieste
+Záhřeb	2200	163	Zagreb
+Bělovar	865	86	Bjelovar
 Osijek	1853	-344
 Sombor	420	218
 Kikinda	1350	57
-Temešvár	761	-76
+Temešvár	761	-76	Timișoara
 Lugoj	680	-68
 Deva	995	196
 Hunedoara	6	-125
@@ -690,20 +690,20 @@ Tecuci	243	149
 Cahul	766	58
 La Rochelle	-29347	256
 Niort	687	164
-Ženeva	6612	-122
+Ženeva	6612	-122	Genève
 Lugano	2804	-198
-Trident	2175	62
-Bolzano	229	432
+Trident	2175	62	Trento
+Bolzano	229	432	Bolzano - Bozen
 Udine	1881	-435
 Kranj	1119	180
-Lublaň	152	-193
+Lublaň	152	-193	Ljubljana
 Celje	755	179
 Varaždín	1076	79
 Kaposvár	1451	48
-Pětikostelí	439	-279
+Pětikostelí	439	-279	Pécs
 Szekszárd	474	271
 Subotica	963	-248
-Segedín	484	155
+Segedín	484	155	Szeged
 Arad	1171	-80
 Brad	1472	-45
 Alba Iulia	774	-62
@@ -712,7 +712,7 @@ Blaj	203	-137
 Târnăveni	358	156
 Mediaș	67	-167
 Sighișoara	446	57
-Sinkulské Dvořiště	502	85
+Sinkulské Dvořiště	502	85	Odorheiu Secuiesc
 Miercurea Ciuc	508	56
 Târgu Secuiesc	334	-360
 Moinești	353	474
@@ -725,14 +725,14 @@ Oděsa	1907	427
 Poitiers	-30392	96
 Lausanne	6293	-58
 Bern	819	426
-Celovec	6856	-324
+Celovec	6856	-324	Klagenfurt
 Maribor	1338	-66
 Zalaegerszeg	1200	284
 Kecskemét	2846	66
 Békéscsaba	1407	-228
 Salonta	560	122
 Beiuș	694	-135
-Kluž	1237	102
+Kluž	1237	102	Cluj-Napoca
 Turda	195	-200
 Câmpia Turzii	102	-22
 Târgu Mureș	674	-2
@@ -757,15 +757,15 @@ Tours	1241	-84
 Dijon	4352	-68
 Besançon	983	-84
 Biel/Bienne	1220	-98
-Lucern	1062	-88
-Curych	235	322
+Lucern	1062	-88	Luzern
+Curych	235	322	Zürich
 Winterthur	188	125
-Svatý Havel	647	-73
-Inšpruk	2017	-161
-Štýrský Hradec	4045	-194
+Svatý Havel	647	-73	St. Gallen
+Inšpruk	2017	-161	Innsbruck
+Štýrský Hradec	4045	-194	Graz
 Szombathely	1181	158
 Veszprém	1289	-136
-Stoličný Bělehrad	503	98
+Stoličný Bělehrad	503	98	Székesfehérvár
 Budapešť	629	307
 Szolnok	1155	-323
 Oradea	1734	-120
@@ -777,31 +777,31 @@ Bistrița	588	104
 Vatra Dornei	860	214
 Fălticeni	945	114
 Pașcani	425	-213
-Jasy	858	-86
+Jasy	858	-86	Iași
 Ungheni	215	44
 Strășeni	816	-59
 Orhei	210	231
-Kišiněv	7	-353
+Kišiněv	7	-353	Chișinău
 Mariupol	8718	71
 Orléans	-35641	807
 Belfort	4954	-265
-Mylhúzy	476	109
-Basilej	249	-189
+Mylhúzy	476	109	Mulhouse
+Basilej	249	-189	Basel
 Freiburg im Breisgau	261	438
-Salcburk	5197	-198
+Salcburk	5197	-198	Salzburg
 Győr	4588	-114
 Tatabánya	764	-100
 Eger	1976	315
-Debrecín	1252	-368
+Debrecín	1252	-368	Debrecen
 Nyíregyháza	91	425
 Carei	753	-273
 Satu Mare	403	106
 Baia Mare	699	-132
-Marmarožská Sihoť	320	271
+Marmarožská Sihoť	320	271	Sighetu Marmației
 Câmpulung Moldovenesc	1668	-398
 Rădăuți	358	316
-Sučava	334	-199
-Dorohoj	145	307
+Sučava	334	-199	Suceava
+Dorohoj	145	307	Dorohoi
 Botoșani	263	-209
 Bălți	1269	17
 Rybnica	1078	4
@@ -814,15 +814,15 @@ Le Mans	1877	-104
 Troyes	3878	290
 Reutlingen	5136	195
 Ulm	780	-93
-Augšpurk	907	-30
-Mnichov	677	-232
-Linec	2711	169
-Vídeň	2086	-98
+Augšpurk	907	-30	Augsburg
+Mnichov	677	-232	München
+Linec	2711	169	Linz
+Vídeň	2086	-98	Wien
 Bratislava	736	-64
 Trnava	478	233
 Nitra	503	-64
 Salgótarján	1712	-217
-Miškovec	989	7
+Miškovec	989	7	Miskolc
 Černovice	5148	183
 Edineț	1360	-118
 Soroca	1002	-11
@@ -833,14 +833,14 @@ Horlivka	39	261
 Alčevsk	798	164
 Boulogne-Billancourt	-36561	366
 Argenteuil	8	112
-Paříž	100	-94
+Paříž	100	-94	Paris
 Saint-Denis	10	82
 Montreuil	83	-74
 Châlons-en-Champagne	1922	95
 Nancy	1820	-263
-Štrasburk	1568	-109
+Štrasburk	1568	-109	Strasbourg
 Pforzheim	952	306
-Štíhrad	477	-113
+Štíhrad	477	-113	Stuttgart
 Ingolstadt	2245	-15
 České Budějovice	3049	212
 Trenčín	3565	-83
@@ -862,8 +862,8 @@ Le Havre	472	313
 Rouen	986	-54
 Beauvais	988	-10
 Creil	391	-169
-Remeš	1559	-3
-Mety	2144	-138
+Remeš	1559	-3	Reims
+Mety	2144	-138	Metz
 Saarbrücken	820	114
 Kaiserslautern	773	209
 Karlsruhe	634	-436
@@ -872,8 +872,8 @@ Mannheim	29	19
 Heidelberg	228	-80
 Heilbronn	524	-267
 Fürth	1770	335
-Norimberk	88	-23
-Řezno	1020	-434
+Norimberk	88	-23	Nürnberg
+Řezno	1020	-434	Regensburg
 Jihlava	3493	376
 Brno	1021	-204
 Zlín	1056	35
@@ -886,20 +886,20 @@ Kremenčuk	1345	-382
 Amiens	-31108	831
 Saint-Quentin	992	-47
 Laon	333	-282
-Lucemburk	2509	46
-Trevír	514	149
-Mohuč	1630	240
+Lucemburk	2509	46	Luxembourg
+Trevír	514	149	Trier
+Mohuč	1630	240	Mainz
 Darmstadt	377	-127
 Würzburg	1280	-80
-Erlanky	1073	-195
+Erlanky	1073	-195	Erlangen
 Plzeň	2374	150
 Olomouc	3873	-154
 Ostrava	1042	241
 Jastrzębie-Zdrój	309	117
-Bílsko-Bělá	443	-130
-Nový Sadec	1646	-197
+Bílsko-Bělá	443	-130	Bielsko-Biała
+Nový Sadec	1646	-197	Nowy Sącz
 Krosno	1074	69
-Přemyšl	1010	88
+Přemyšl	1010	88	Przemyśl
 Lvov	1257	60
 Ternopil	1560	-286
 Bílá Cerekev	4524	241
@@ -917,17 +917,17 @@ Mons	429	97
 Maubeuge	22	-176
 Charleroi	471	133
 Namur	421	55
-Koblenec	2728	-114
+Koblenec	2728	-114	Koblenz
 Wiesbaden	648	-271
-Frankfurt nad Mohanem	440	29
+Frankfurt nad Mohanem	440	29	Frankfurt am Main
 Offenbach am Main	79	-5
-Hanava	156	27
+Hanava	156	27	Hanau
 Karlovy Vary	3953	98
 Praha	1551	-144
 Pardubice	1358	-48
 Hradec Králové	54	170
 Rybnik	2709	-113
-Hlivice	124	198
+Hlivice	124	198	Gliwice
 Żory	28	-248
 Zabrze	92	263
 Ruda Śląska	89	-23
@@ -936,15 +936,15 @@ Bytom	3	56
 Piekary Śląskie	23	37
 Chorzów	8	-86
 Tychy	43	-184
-Katovice	25	146
+Katovice	25	146	Katowice
 Siemianowice Śląskie	6	45
 Sosnowiec	106	-27
 Mysłowice	7	-37
 Dąbrowa Górnicza	67	90
 Jaworzno	64	-128
-Krakov	665	-141
-Tarnov	1051	-50
-Řešov	1017	25
+Krakov	665	-141	Kraków
+Tarnov	1051	-50	Tarnów
+Řešov	1017	25	Rzeszów
 Žitomír	6665	223
 Kyjev	1854	190
 Exeter	-34051	276
@@ -959,29 +959,29 @@ Lille	425	106
 Kortrijk	202	191
 Tournai	122	-222
 Aalst	651	332
-Brusel	313	-91
-Lovaň	349	32
+Brusel	313	-91	Bruxelles - Brussel
+Lovaň	349	32	Leuven
 Hasselt	637	51
-Lutych	236	-285
+Lutych	236	-285	Liège
 Maastricht	117	206
 Heerlen	286	37
-Cáchy	107	-112
-Kolín nad Rýnem	876	162
+Cáchy	107	-112	Aachen
+Kolín nad Rýnem	876	162	Köln
 Bonn	142	-203
 Bergisch Gladbach	26	258
 Siegen	898	-118
 Erfurt	3003	103
 Jena	559	-50
-Saská Kamenice	1331	-96
+Saská Kamenice	1331	-96	Chemnitz
 Ústí nad Labem	1119	-172
 Liberec	1020	110
-Jelení Hora	676	133
-Valbřich	549	-137
-Opolí	1641	-99
-Čenstochová	1189	145
+Jelení Hora	676	133	Jelenia Góra
+Valbřich	549	-137	Wałbrzych
+Opolí	1641	-99	Opole
+Čenstochová	1189	145	Częstochowa
 Kielce	1518	60
 Tarnobrzeg	1048	-299
-Zámostí	1574	144
+Zámostí	1574	144	Zamość
 Luck	2067	28
 Rovno	931	-125
 Brovary	4539	-109
@@ -996,10 +996,10 @@ City of Westminster	1176	436
 Canterbury	1217	-217
 Dunkerque	1297	-245
 Oostende	543	191
-Bruggy	307	-17
+Bruggy	307	-17	Brugge
 Middelburg	387	291
 Gent	111	-446
-Antverpy	675	167
+Antverpy	675	167	Antwerpen
 Mechelen	80	-193
 Eindhoven	999	411
 Helmond	177	40
@@ -1020,12 +1020,12 @@ Wuppertal	93	92
 Remscheid	16	-84
 Bochum	26	302
 Hagen	253	-124
-Kasl	2025	-42
-Hála nad Sálou	2473	166
-Lipsko	404	-141
-Drážďany	1363	-292
-Lehnice	2422	159
-Vratislav	873	-99
+Kasl	2025	-42	Kassel
+Hála nad Sálou	2473	166	Halle (Saale)
+Lipsko	404	-141	Leipzig
+Drážďany	1363	-292	Dresden
+Lehnice	2422	159	Legnica
+Vratislav	873	-99	Wrocław
 Piotrków Trybunalski	2663	299
 Radom	1458	-6
 Lublin	1416	-151
@@ -1038,7 +1038,7 @@ Newport	952	-34
 Gloucester	748	279
 Oxford	988	-113
 St Albans	920	1
-Londýn	210	-246
+Londýn	210	-246	London
 City of London	36	9
 Chelmsford	565	219
 Southend-on-Sea	240	-196
@@ -1059,12 +1059,12 @@ Münster	160	449
 Hamm	194	-282
 Gütersloh	559	225
 Paderborn	375	-188
-Gotinky	1182	-185
-Chotěbuz	4401	224
+Gotinky	1182	-185	Göttingen
+Chotěbuz	4401	224	Cottbus - Chóśebuz
 Zielona Góra	1169	181
-Lešno	1069	-94
-Kališ	1516	-82
-Lodž	1367	7
+Lešno	1069	-94	Leszno
+Kališ	1516	-82	Kalisz
+Lodž	1367	7	Łódź
 Skierniewice	686	188
 Waterford	-27255	304
 Hereford	4397	-206
@@ -1074,7 +1074,7 @@ Coventry	393	-72
 Milton Keynes	751	-367
 Cambridge	878	165
 Ely	144	193
-Haag	4048	-319
+Haag	4048	-319	Den Haag
 Delft	47	-69
 Zoetermeer	132	51
 Leiden	1	97
@@ -1093,13 +1093,13 @@ Bielefeld	483	-253
 Hannover	1208	355
 Hildesheim	213	-221
 Salzgitter	407	-3
-Brunšvik	165	115
+Brunšvik	165	115	Braunschweig
 Wolfsburg	262	156
-Magdeburk	854	-290
-Postupim	1419	270
+Magdeburk	854	-290	Magdeburg
+Postupim	1419	270	Potsdam
 Poznaň	3875	7
 Konin	1318	-178
-Varšava	2755	2
+Varšava	2755	2	Warszawa
 Siedlce	1270	-66
 Biała Podlaska	842	-132
 Brest	566	60
@@ -1141,14 +1141,14 @@ Lincoln	930	-152
 Leeuwarden	6332	-28
 Groningen	776	18
 Oldenburg	1647	-80
-Brémy	592	-63
-Štětín	5744	354
-Bydhošť	3449	-308
+Brémy	592	-63	Bremen
+Štětín	5744	354	Szczecin
+Bydhošť	3449	-308	Bydgoszcz
 Toruň	605	-112
 Grudziądz	151	478
-Ostrolenka	2811	-404
+Ostrolenka	2811	-404	Ostrołęka
 Łomża	506	91
-Bělostok	1086	-43
+Bělostok	1086	-43	Białystok
 Baranavičy	2859	0
 Babrujsk	3210	13
 Preston	-31927	614
@@ -1158,12 +1158,12 @@ Wakefield	47	-114
 Doncaster	363	-160
 York	52	436
 Hull	743	-215
-Brémský Přístav	8924	-193
-Hamburk	1416	-1
-Lubek	684	316
-Zvěřín	730	-237
-Svinoústí	2836	281
-Olštýn	6226	-133
+Brémský Přístav	8924	-193	Bremerhaven
+Hamburk	1416	-1	Hamburg
+Lubek	684	316	Lübeck
+Zvěřín	730	-237	Schwerin
+Svinoústí	2836	281	Świnoujście
+Olštýn	6226	-133	Olsztyn
 Hrodna	3357	-94
 Lida	1468	209
 Minsk	2260	10
@@ -1174,7 +1174,7 @@ Douglas	1860	-28
 Lancaster	1677	-101
 Ripon	1277	87
 Kiel	11660	187
-Roztoky	2004	-234
+Roztoky	2004	-234	Rostock
 Koszalin	4037	102
 Słupsk	851	274
 Sopot	1540	-20
@@ -1183,7 +1183,7 @@ Elbląg	750	-192
 Suwałki	3524	-57
 Maladzečna	3911	208
 Barysaŭ	1673	-83
-Londonderry	-35833	774
+Londonderry	-35833	774	Derry/Londonderry
 Lisburn	1274	-487
 Belfast	117	85
 Bangor	262	67
@@ -1192,7 +1192,7 @@ Newcastle upon Tyne	1323	79
 Durham	37	-197
 Sunderland	193	129
 Flensburg	10816	-123
-Gdyně	9107	-266
+Gdyně	9107	-266	Gdynia
 Kaunas	5364	381
 Vilnius	1379	-211
 Orša	5146	-176
@@ -1205,7 +1205,7 @@ Edinburgh	1062	92
 Vejle	12721	-245
 Horsens	311	153
 Roskilde	2238	-218
-Kodaň	488	44
+Kodaň	488	44	København
 Malmö	430	-81
 Lund	193	97
 Klaipėda	7942	10
@@ -1270,7 +1270,7 @@ Bergen	-12313	535
 Turku	16941	58
 Salo	858	-64
 Espoo	1531	-183
-Helsinky	288	-38
+Helsinky	288	-38	Helsinki
 Vantaa	100	126
 Porvoo	618	101
 Kotka	1284	73
@@ -1368,7 +1368,7 @@ Geçitkale	191	199
 Deryneia	68	-221
 Paralimni	22	-26
 Protaras	70	-24
-Záliv Sv. Pavla	-19656	933
+Záliv Sv. Pavla	-19656	933	San Pawl il-Baħar
 Ir-Rabat	2	-66
 L-Imdina	4	4
 Il-Mosta	21	22
@@ -1437,7 +1437,7 @@ Silifke	527	39
 Arsuz	1961	35
 Samandağ	93	-328
 Defne	168	110
-Antiochie	16	9
+Antiochie	16	9	Antakya
 Belen	30	288
 Altınözü	56	-378
 Kırıkhan	112	385
@@ -2391,7 +2391,7 @@ Calp	93	41
 Dénia	60	197
 Xàbia / Jávea	57	-52
 Sant Antoni de Portmany	1138	194
-Ibiza	129	-73
+Ibiza	129	-73	Eivissa
 Santa Eulària des Riu	104	75
 Tropea	14361	-310
 Nicotera	44	-122
@@ -4933,7 +4933,7 @@ Galdakao	2	-122
 Amorebieta	112	-12
 Bermeo	9	199
 Ubide	35	-395
-Guernica	10	290
+Guernica	10	290	Gernika-Lumo
 Durango	45	-143
 Ermua	130	15
 Arrasate / Mondragón	13	-120
@@ -5342,7 +5342,7 @@ Bibbiena	231	145
 Sansepolcro	323	-126
 San Giustino	36	-21
 Verucchio	245	435
-San Marino	26	-48
+San Marino	26	-48	Città di San Marino
 Serravalle	33	34
 Urbino	156	-244
 Riccione	11	272
@@ -5843,7 +5843,7 @@ Kovin	261	70
 Kostolac	193	-26
 Bílý Kostel	252	185
 Veliko Gradište	93	-137
-Nová Moldava	150	-28
+Nová Moldava	150	-28	Moldova Nouă
 Orșova	732	-12
 Băile Herculane	16	156
 Kladovo	196	-268
@@ -6124,9 +6124,9 @@ Novska	168	159
 Lipik	186	71
 Pakrac	31	24
 Gradiška	58	-291
-Nová Hradiška	131	114
+Nová Hradiška	131	114	Nova Gradiška
 Srbac	137	-165
-Požeha	157	236
+Požeha	157	236	Požega
 Pleternica	125	-45
 Kutjevo	79	137
 Brod	118	-277
@@ -6563,9 +6563,9 @@ Vrbovec	26	180
 Čazma	195	-138
 Popovača	14	-177
 Garešnica	315	4
-Hrubečné Pole	230	127
+Hrubečné Pole	230	127	Grubišno Polje
 Daruvar	52	-109
-Verovice	161	240
+Verovice	161	240	Virovitica
 Barcs	78	128
 Slatina	239	-260
 Sellye	149	173
@@ -6578,7 +6578,7 @@ Valpovo	12	-24
 Villány	38	211
 Bóly	60	99
 Beli Manastir	90	-199
-Moháč	76	223
+Moháč	76	223	Mohács
 Apatin	300	-322
 Odzaci	278	-165
 Crvenka	196	153
@@ -6702,7 +6702,7 @@ Bellinzona	226	22
 Colico	353	-56
 Chiavenna	27	184
 Morbegno	169	-189
-Svatý Mořic	269	367
+Svatý Mořic	269	367	St. Moritz
 Sondrio	33	-327
 Tirano	301	45
 Edolo	160	-35
@@ -6953,27 +6953,27 @@ Sölden	234	339
 Merano - Meran	158	-296
 Sterzing - Vipiteno	267	225
 Klausen - Chiusa	134	-256
-Brixen	92	76
+Brixen	92	76	Brixen - Bressanone
 Bruneck - Brunico	278	80
 Cortina d'Ampezzo	201	-258
 Innichen - San Candido	145	195
 Sillian	136	14
 Auronzo di Cadore	25	-196
-Línec	325	279
+Línec	325	279	Lienz
 Kötschach	236	-152
 Greifenburg	176	73
 Obervellach	22	182
-Šmohor	168	-306
+Šmohor	168	-306	Hermagor
 Spittal an der Drau	126	171
 Seeboden	23	21
 Gmünd	17	88
 Millstatt	35	-102
 Tarvisio	7	-300
-Bystřice nad Drávou	83	199
+Bystřice nad Drávou	83	199	Feistritz an der Drau
 Bad Bleiberg	26	-79
 Arnoldstein	20	-76
 Radenthein	4	252
-Bělák	139	-184
+Bělák	139	-184	Villach
 Finkenstein	21	-51
 Velden	174	49
 Feldkirchen	52	108
@@ -6988,7 +6988,7 @@ Völkermarkt	164	-211
 Bad Sankt Leonhard im Lavanttal	155	305
 Bleiburg/Pliberk	10	-375
 Sankt Andrä	25	176
-Vlčí Hora	21	73
+Vlčí Hora	21	73	Wolfsberg
 Mežica	7	-319
 Prevalje	65	26
 Ravne na Koroškem	45	-1
@@ -7274,7 +7274,7 @@ Lustenau	16	93
 Hohenems	29	-64
 Lauterach	42	111
 Dornbirn	11	-61
-Bludenec	80	-261
+Bludenec	80	-261	Bludenz
 Oberstdorf	455	257
 Landeck	293	-268
 Reutte	149	347
@@ -7289,11 +7289,11 @@ Schwaz	117	51
 Jenbach	64	47
 Mayrhofen	92	-225
 Brixlegg	13	263
-Zell nad Zillerem	5	-196
+Zell nad Zillerem	5	-196	Zell am Ziller
 Rattenberg	12	206
 Wörgl	170	47
 Hopfgarten im Brixental	92	-36
-Kobylí	235	-5
+Kobylí	235	-5	Kitzbühel
 Mittersill	93	-164
 Matrei in Osttirol	55	-281
 Zell am See	257	323
@@ -7310,7 +7310,7 @@ Zeltweg	95	22
 Knittelfeld	75	24
 Trofaiach	177	210
 Köflach	76	-360
-Lubno	12	316
+Lubno	12	316	Leoben
 Bärnbach	31	-308
 Voitsberg	24	-24
 Bruck an der Mur	122	363
@@ -7582,7 +7582,7 @@ Bad Säckingen	4	-277
 Kirchzarten	8	412
 Laufenburg (Baden)	103	-398
 Laufenburg	0	-7
-Svatý Blažej	71	200
+Svatý Blažej	71	200	St. Blasien
 Neustadt	80	157
 Waldshut	1	-294
 Tiengen	65	12
@@ -7594,7 +7594,7 @@ Donaueschingen	7	26
 Blumberg	38	-113
 Bülach	7	-323
 Neuhausen am Rheinfall	79	164
-Šafúzy	15	15
+Šafúzy	15	15	Schaffhausen
 Geisingen	14	227
 Tengen	10	-106
 Engen	111	36
@@ -7605,9 +7605,9 @@ Radolfzell am Bodensee	74	181
 Stockach	43	116
 Weinfelden	97	-286
 Meßkirch	2	427
-Jibrovice	49	-228
+Jibrovice	49	-228	Überlingen
 Kreuzlingen	12	-120
-Kostnice	2	13
+Kostnice	2	13	Konstanz
 Pfullendorf	81	265
 Meersburg	16	-228
 Amriswil	26	-146
@@ -7621,7 +7621,7 @@ Ravensburg	23	109
 Aulendorf	29	172
 Weingarten	2	-145
 Lindau (Bodensee)	50	-257
-Břežnice	54	-48
+Břežnice	54	-48	Bregenz
 Bad Waldsee	7	418
 Wangen im Allgäu	80	-235
 Lindenberg im Allgäu	52	-84
@@ -7655,7 +7655,7 @@ Starnberg	61	90
 Penzberg	35	-247
 Wolfratshausen	51	158
 Geretsried	52	-45
-Lázně Telc	81	-104
+Lázně Telc	81	-104	Bad Tölz
 Lenggries	16	-78
 Holzkirchen	126	194
 Tegernsee	52	-167
@@ -7689,10 +7689,10 @@ Bad Ischl	399	-233
 Bad Aussee	160	-102
 Gmunden	16	309
 Laakirchen	23	64
-Kostelec nad Kremží	301	-78
-Štýrský Týnec	118	-337
+Kostelec nad Kremží	301	-78	Kirchdorf an der Krems
+Štýrský Týnec	118	-337	Liezen
 Rottenmann	117	-44
-Bejdov nad Jivicí	416	437
+Bejdov nad Jivicí	416	437	Waidhofen an der Ybbs
 Eisenerz	111	-419
 Mariazell	431	230
 Kindberg	133	-267
@@ -7704,17 +7704,17 @@ Ternitz	56	-190
 Neunkirchen	63	15
 Berndorf	27	224
 Bad Vöslau	106	20
-Vídeňské Nové Město	29	-153
+Vídeňské Nové Město	29	-153	Wiener Neustadt
 Neufeld an der Leitha	132	55
 Mattersburg	22	-131
 Ebreichsdorf	4	226
 Oberpullendorf/Felsőpulya	103	-462
-Železno	20	344
+Železno	20	344	Eisenstadt
 Šoproň	73	-165
 Mannersdorf am Leithagebirge	6	294
 Rust	71	-174
 Purbach am Neusiedler See	21	113
-Nezider	147	36
+Nezider	147	36	Neusiedl am See
 Fertőd	22	-327
 Fertőszentmiklós	12	-33
 Frauenkirchen	47	249
@@ -7743,13 +7743,13 @@ Tát	100	-21
 Štúrovo	62	58
 Zsámbék	1	-250
 Dorog	14	174
-Ostřihom	9	63
+Ostřihom	9	63	Esztergom
 Piliscsaba	86	-152
 Szob	45	185
 Pilisvörösvár	41	-197
 Budakeszi	17	-111
 Nagymaros	30	279
-Vyšehrad	11	-4
+Vyšehrad	11	-4	Visegrád
 Pomáz	54	-138
 Budakalász	23	-28
 Szentendre	29	49
@@ -8105,7 +8105,7 @@ Markt Indersdorf	13	224
 Gauting	6	-294
 Planegg	42	37
 Gräfelfing	8	17
-Dachov	5	139
+Dachov	5	139	Dachau
 Grünwald	95	-211
 Oberschleißheim	25	206
 Unterschleißheim	15	18
@@ -8121,7 +8121,7 @@ Aschheim	44	-53
 Höhenkirchen-Siegertsbrunn	5	-151
 Haar	5	90
 Feldkirchen	4	38
-Frisinky	14	253
+Frisinky	14	253	Freising
 Kirchheim bei München	12	-225
 Vaterstetten	15	-70
 Poing	38	66
@@ -8149,7 +8149,7 @@ Tittmoning	5	-341
 Burghausen	65	97
 Pfarrkirchen	106	273
 Simbach am Inn	89	-166
-Brunov nad Jinem	12	-13
+Brunov nad Jinem	12	-13	Braunau am Inn
 Bad Birnbach	49	190
 Mattighofen	61	-340
 Bad Griesbach im Rottal	43	348
@@ -8167,12 +8167,12 @@ Eferding	194	73
 Wels	4	-151
 Marchtrenk	88	34
 Bad Hall	97	-156
-Travna	28	186
+Travna	28	186	Traun
 Leonding	12	58
 Ansfelden	40	-70
 Steyregg	83	77
 Gallneukirchen	44	67
-Štýr	3	-314
+Štýr	3	-314	Steyr
 Enns	60	175
 Pregarten	52	141
 St. Valentin	1	-180
@@ -8185,37 +8185,37 @@ Purgstall	50	-119
 Wieselburg	3	72
 Scheibbs	29	-125
 Pöchlarn	45	207
-Medlík	125	15
+Medlík	125	15	Melk
 Mank	4	-116
 Loosdorf	61	89
 Lilienfeld	195	-185
-Kremže	3	396
+Kremže	3	396	Krems an der Donau
 Wilhelmsburg	6	-306
-Svatý Hypolit	17	99
+Svatý Hypolit	17	99	St. Pölten
 Langenlois	53	269
 Herzogenburg	19	-189
 Traismauer	49	66
 Hainfeld	27	-315
 Neulengbach	136	162
-Tulín nad Dunají	145	134
+Tulín nad Dunají	145	134	Tulln an der Donau
 Pressbaum	25	-152
 Alland	2	-120
 Purkersdorf	98	149
-Štokrava	31	177
+Štokrava	31	177	Stockerau
 Baden	26	-377
 Mödling	49	78
 Traiskirchen	12	-72
 Klosterneuburg	29	291
 Korneuburg	9	39
-Švechaty	145	-204
+Švechaty	145	-204	Schwechat
 Wolkersdorf im Weinviertel	40	243
-Hrubý Enčesdorf	34	-181
+Hrubý Enčesdorf	34	-181	Groß-Enzersdorf
 Deutsch-Wagram	5	94
 Fischamend	54	-177
 Strasshof an der Nordbahn	32	200
 Orth an der Donau	59	-170
-Husník	17	191
-Most nad Litavou	60	-314
+Husník	17	191	Gänserndorf
+Most nad Litavou	60	-314	Bruck an der Leitha
 Marchegg	131	252
 Hainburg an der Donau	32	-131
 Malacky	78	289
@@ -8875,7 +8875,7 @@ Sindelfingen	47	-224
 Böblingen	7	-23
 Holzgerlingen	1	-46
 Leonberg	3	162
-Tubinky	39	-281
+Tubinky	39	-281	Tübingen
 Gerlingen	8	278
 Ditzingen	4	28
 Schwieberdingen	12	49
@@ -8909,7 +8909,7 @@ Murrhardt	41	365
 Uhingen	7	-276
 Wiesensteig	40	-142
 Welzheim	9	313
-Gopinky	19	-172
+Gopinky	19	-172	Göppingen
 Lorch	36	95
 Eislingen/Fils	17	-99
 Süßen	52	-16
@@ -8968,14 +8968,14 @@ Neutraubling	28	417
 Mallersdorf-Pfaffenberg	39	-219
 Geiselhöring	155	52
 Dingolfing	105	-196
-Štrubina	72	252
+Štrubina	72	252	Straubing
 Landau an der Isar	121	-212
 Bogen	1	235
 Arnstorf	125	-344
 Plattling	56	216
 Deggendorf	89	56
 Osterhofen	58	-131
-Řezné	106	268
+Řezné	106	268	Regen
 Schöllnach	54	-214
 Vilshofen an der Donau	7	-122
 Ortenburg	36	-88
@@ -8983,7 +8983,7 @@ Schönberg	115	294
 Tittling	43	-112
 Grafenau	16	128
 Perlesreut	45	-77
-Pasov	19	-204
+Pasov	19	-204	Passau
 Freyung	86	233
 Waldkirchen	55	-78
 Hauzenberg	22	-78
@@ -8998,46 +8998,46 @@ Vyšší Brod	19	92
 Rožmberk nad Vltavou	52	-156
 Velešín	97	174
 Kaplice	30	-90
-Cáhlov	11	-228
+Cáhlov	11	-228	Freistadt
 Rudolfov	36	483
 Trhové Sviny	98	-151
 Borovany	3	57
 Nové Hrady	136	-110
 Suchdol nad Lužnicí	97	98
-Vitoraz	19	-187
-Velké Kerušice	63	-128
-Cmunt	29	200
-Líčov	59	171
-Skřemelice	24	-151
-Kamýk	54	73
-Světlá	45	-261
-Bejdov nad Dyjí	117	210
+Vitoraz	19	-187	Weitra
+Velké Kerušice	63	-128	Groß Gerungs
+Cmunt	29	200	Gmünd
+Líčov	59	171	Litschau
+Skřemelice	24	-151	Schrems
+Kamýk	54	73	Heidenreichstein
+Světlá	45	-261	Zwettl
+Bejdov nad Dyjí	117	210	Waidhofen an der Thaya
 Slavonice	67	183
 Gföhl	139	-481
-Rakousy nad Dyjí	2	330
-Drozdovice	127	21
-Rohy	36	-204
+Rakousy nad Dyjí	2	330	Raabs an der Thaya
+Drozdovice	127	21	Drosendorf
+Rohy	36	-204	Horn
 Gars am Kamp	3	-69
-Jeruš	13	202
+Jeruš	13	202	Geras
 Eggenburg	144	-154
 Maissau	10	-72
 Pulkau	35	134
-Reteč	90	52
+Reteč	90	52	Retz
 Jevišovice	39	230
 Znojmo	59	-132
 Hollabrunn	31	-292
 Miroslav	233	384
 Ernstbrunn	50	-419
-Láva nad Dyjí	22	193
+Láva nad Dyjí	22	193	Laa an der Thaya
 Hrušovany nad Jevišovkou	17	109
 Novosedly	91	7
 Pohořelice	31	145
-Mysliboch	48	-413
-Pušdorf	57	99
+Mysliboch	48	-413	Mistelbach
+Pušdorf	57	99	Poysdorf
 Mikulov	9	139
 Hustopeče	99	133
 Valtice	19	-199
-Čistějov	6	-196
+Čistějov	6	-196	Zistersdorf
 Velké Pavlovice	54	359
 Klobouky u Brna	44	91
 Břeclav	21	-236
@@ -9428,7 +9428,7 @@ Wörth am Rhein	10	-309
 Mutterstadt	87	388
 Germersheim	13	-220
 Schifferstadt	4	165
-Špýr	63	-70
+Špýr	63	-70	Speyer
 Philippsburg	21	-80
 Waghäusel	61	12
 Brühl	18	146
@@ -9545,13 +9545,13 @@ Beilngries	15	-245
 Dietfurt an der Altmühl	114	0
 Parsberg	131	125
 Hemau	64	-108
-Amberk	75	393
+Amberk	75	393	Amberg
 Burglengenfeld	182	-238
 Teublitz	45	14
 Maxhütte-Haidhof	11	-22
 Schwandorf	12	131
 Regenstauf	20	-206
-Bavorská Přimda	52	370
+Bavorská Přimda	52	370	Pfreimd
 Nabburg	1	-40
 Nittenau	91	-257
 Bruck in der Oberpfalz	36	53
@@ -9560,16 +9560,16 @@ Wörth an der Donau	22	-348
 Oberviechtach	15	459
 Roding	98	-264
 Rötz	11	146
-Kouba	138	-124
-Mnichov nad Lesy	40	160
-Brod nad Lesy	139	-70
-Lázně Kočín	11	-132
-Smrkov	30	-96
+Kouba	138	-124	Cham
+Mnichov nad Lesy	40	160	Waldmünchen
+Brod nad Lesy	139	-70	Furth im Wald
+Lázně Kočín	11	-132	Bad Kötzting
+Smrkov	30	-96	Viechtach
 Domažlice	44	360
 Kdyně	109	-49
 Nýrsko	104	-97
 Janovice nad Úhlavou	75	51
-Zvízl	13	-332
+Zvízl	13	-332	Zwiesel
 Železná Ruda	4	124
 Strážov	13	166
 Švihov	36	178
@@ -9692,7 +9692,7 @@ Valašské Klobouky	12	-198
 Brumov-Bylnice	15	-50
 Zubří	69	375
 Rožnov pod Radhoštěm	51	-7
-Pouchov	181	-335
+Pouchov	181	-335	Púchov
 Považská Bystrica	123	-8
 Bytča	112	108
 Turzovka	67	181
@@ -9711,9 +9711,9 @@ Tvrdošín	75	-76
 Trstená	54	25
 Liptovský Mikuláš	4	-275
 Liptovský Hrádok	109	-47
-Černý Dunajec	132	403
+Černý Dunajec	132	403	Czarny Dunajec
 Zakopané	96	-143
-Nový Trh	81	185
+Nový Trh	81	185	Nowy Targ
 Svit	166	-424
 Vysoké Tatry	20	77
 Poprad	81	-81
@@ -10033,7 +10033,7 @@ Höchstadt an der Aisch	64	-124
 Baunach	46	281
 Hallstadt	24	-56
 Herzogenaurach	7	-360
-Bamberk	5	323
+Bamberk	5	323	Bamberg
 Hirschaid	103	-75
 Baiersdorf	41	-160
 Scheßlitz	2	319
@@ -10052,7 +10052,7 @@ Pottenstein	64	-76
 Betzenstein	9	-90
 Hersbruck	11	-172
 Pegnitz	112	247
-Barout	33	189
+Barout	33	189	Bayreuth
 Creußen	51	-101
 Auerbach in der Oberpfalz	5	-151
 Weidenberg	92	247
@@ -10071,9 +10071,9 @@ Weiden in der Oberpfalz	6	-126
 Neustadt an der Waldnaab	10	56
 Mitterteich	70	220
 Tirschenreuth	94	-73
-Fohadras	4	-254
-Oloví	69	22
-Bernov	20	165
+Fohadras	4	-254	Vohenstrauß
+Oloví	69	22	Pleystein
+Bernov	20	165	Bärnau
 Eslarn	91	-228
 Schönsee	26	-73
 Tachov	86	286
@@ -10237,20 +10237,20 @@ Orlová	41	15
 Havířov	6	-66
 Karviná	105	74
 Český Těšín	84	-108
-Těšín	7	3
+Těšín	7	3	Cieszyn
 Třinec	38	-71
 Strumień	92	239
 Jablunkov	2	-340
-Skočov	23	223
+Skočov	23	223	Skoczów
 Ustroń	15	-82
-Visla	68	-66
+Visla	68	-66	Wisła
 Pszczyna	71	326
 Czechowice-Dziedzice	66	-67
 Szczyrk	17	-194
 Brzeszcze	123	265
 Wilamowice	4	-65
 Żywiec	51	-228
-Kúty	21	194
+Kúty	21	194	Kęty
 Andrychów	120	-27
 Zator	94	140
 Wadowice	55	-113
@@ -10694,7 +10694,7 @@ Bad Kissingen	69	-201
 Münnerstadt	117	49
 Bad Neustadt an der Saale	22	74
 Ostheim vor der Rhön	17	137
-Svinibrod	1	-415
+Svinibrod	1	-415	Schweinfurt
 Mellrichstadt	68	383
 Bad Königshofen	165	-129
 Haßfurt	40	-267
@@ -10708,7 +10708,7 @@ Ebern	14	-246
 Ummerstadt	19	164
 Seßlach	31	-71
 Eisfeld	65	239
-Koburk	57	-169
+Koburk	57	-169	Coburg
 Bad Staffelstein	34	-155
 Schalkau	7	291
 Rödental	37	-98
@@ -10747,19 +10747,19 @@ Kirchenlamitz	18	-71
 Marktleuthen	45	-24
 Wunsiedel	8	-91
 Rehau	32	211
-Ředvice	51	-247
+Ředvice	51	-247	Marktredwitz
 Schönwald	5	197
 Thierstein	12	-91
 Selb	28	63
-Plavno	4	325
-Olešnice	37	-79
+Plavno	4	325	Plauen
+Olešnice	37	-79	Oelsnitz
 Arzberg	14	-359
 Aš	4	165
-Vysoká nad Ohří	33	-125
-Lázně Halštrov	14	184
+Vysoká nad Ohří	33	-125	Hohenberg an der Eger
+Lázně Halštrov	14	184	Bad Elster
 Adorf/Vogtland	17	40
-Valdsasy	54	-317
-Nový Kostel	21	308
+Valdsasy	54	-317	Waldsassen
+Nový Kostel	21	308	Markneukirchen
 Schöneck	1	81
 Plesná	17	-172
 Františkovy Lázně	2	-99
@@ -10866,7 +10866,7 @@ Hronov	20	63
 Kostelec nad Orlicí	30	-357
 Choceň	12	-122
 Solnice	14	202
-Lázně Chudoba	4	239
+Lázně Chudoba	4	239	Kudowa-Zdrój
 Rychnov nad Kněžnou	33	-279
 Brandýs nad Orlicí	10	-161
 Vamberk	5	116
@@ -10877,14 +10877,14 @@ Rokytnice v Orlických horách	1	78
 Letohrad	33	-129
 Polanica-Zdrój	12	372
 Jablonné nad Orlicí	89	-378
-Kladská Bystřice	52	267
-Kladsko	3	142
-Mezilesí	12	-291
+Kladská Bystřice	52	267	Bystrzyca Kłodzka
+Kladsko	3	142	Kłodzko
+Mezilesí	12	-291	Międzylesie
 Červená Voda	76	-108
 Králíky	17	44
 Lądek-Zdrój	113	262
 Stronie Śląskie	1	-54
-Rychleby	1	151
+Rychleby	1	151	Złoty Stok
 Hanušovice	60	-365
 Staré Město	12	84
 Javorník	55	229
@@ -10895,7 +10895,7 @@ Vidnava	13	-93
 Jeseník	19	-142
 Nysa	127	244
 Vrbno pod Pradědem	51	-353
-Hlucholazy	0	196
+Hlucholazy	0	196	Głuchołazy
 Zlaté Hory	12	-53
 Město Albrechtice	180	-101
 Prudník	5	159
@@ -10903,34 +10903,34 @@ Korfantów	18	166
 Biała	62	-103
 Krnov	44	-295
 Bránice	90	-39
-Hlubčice	36	149
+Hlubčice	36	149	Głubczyce
 Strzeleczki	25	259
-Horní Hlohov	7	-106
+Horní Hlohov	7	-106	Głogówek
 Krapkowice	105	122
-Bavorov	19	-319
-Ketř	16	-76
+Bavorov	19	-319	Baborów
+Ketř	16	-76	Kietrz
 Gogolin	16	413
 Zdzieszowice	101	-73
-Křenovice	3	-402
+Křenovice	3	-402	Krzanowice
 Leśnica	63	411
 Kędzierzyn-Koźle	26	-84
-Ratiboř	9	-253
+Ratiboř	9	-253	Racibórz
 Kuźnia Raciborska	91	109
 Ujazd	39	188
 Pszów	45	-349
 Rydułtowy	22	18
-Vladislav	46	-56
+Vladislav	46	-56	Wodzisław Śląski
 Radlin	16	47
 Toszek	39	406
 Sośnicowice	12	-183
 Pyskowice	98	126
 Czerwionka-Leszczyny	34	-242
-Knurov	9	66
+Knurov	9	66	Knurów
 Orzesze	105	-78
 Łaziska Górne	63	6
-Tarnovské Hory	16	295
+Tarnovské Hory	16	295	Tarnowskie Góry
 Radzionków	48	-45
-Mikoluv	1	-231
+Mikoluv	1	-231	Mikołów
 Miasteczko Śląskie	19	323
 Wojkowice	114	-127
 Czeladź	37	-47
@@ -10938,7 +10938,7 @@ Bieruń	18	-225
 Lędziny	40	45
 Będzin	0	185
 Imielin	53	-176
-Osvětim	36	-109
+Osvětim	36	-109	Oświęcim
 Siewierz	11	433
 Chełmek	22	-371
 Libiąż	61	3
@@ -11254,7 +11254,7 @@ Hazebrouck	60	162
 Poperinge	191	133
 Bailleul	8	-116
 Armentières	147	-53
-Ypry	3	165
+Ypry	3	165	Ieper
 Mesen - Messines	13	-87
 Houthulst	54	212
 Haubourdin	34	-368
@@ -11552,7 +11552,7 @@ Gladenbach	54	-147
 Gießen	93	-183
 Lollar	32	63
 Wetter	16	252
-Marburk	48	-92
+Marburk	48	-92	Marburg
 Cölbe	16	41
 Lich	34	-330
 Kirchhain	100	301
@@ -11595,7 +11595,7 @@ Ruhla	12	201
 Wasungen	0	-228
 Brotterode-Trusetal	39	122
 Meiningen	9	-218
-Šmalkaldy	36	153
+Šmalkaldy	36	153	Schmalkalden
 Waltershausen	114	180
 Steinbach-Hallenberg	3	-200
 Friedrichroda	0	156
@@ -11608,7 +11608,7 @@ Oberhof	25	-242
 Ohrdruf	6	120
 Schleusingen	21	-317
 Plaue	145	269
-Ilmenava	16	-92
+Ilmenava	16	-92	Ilmenau
 Arnstadt	32	147
 Großbreitenbach	58	-253
 Stadtilm	77	193
@@ -11619,7 +11619,7 @@ Kranichfeld	58	272
 Bad Blankenburg	73	-170
 Bad Berka	10	217
 Gräfenthal	23	-374
-Výmar	24	453
+Výmar	24	453	Weimar
 Rudolstadt	10	-258
 Blankenhain	2	139
 Saalfeld/Saale	19	-212
@@ -11655,17 +11655,17 @@ Auerbach/Vogtland	13	-307
 Rodewisch	5	22
 Gößnitz	27	358
 Altenburg	2	96
-Morany	32	-135
-Cvikov	26	-131
+Morany	32	-135	Meerane
+Cvikov	26	-131	Zwickau
 Wilkau-Haßlau	20	-44
 Kirchberg	14	-52
-Hluchov	14	197
+Hluchov	14	197	Glauchau
 Waldenburg	60	54
 Wildenfels	9	-208
 Lichtenstein/Sachsen	26	90
 Schneeberg	7	-161
 Hartenstein	29	67
-Olešnice v Krušných Horách	28	60
+Olešnice v Krušných Horách	28	60	Oelsnitz
 Aue	0	-135
 Penig	9	346
 Hohenstein-Ernstthal	2	-132
@@ -11692,7 +11692,7 @@ Mittweida	13	341
 Annaberg-Buchholz	30	-406
 Frankenberg/Sachsen	22	332
 Wolkenstein	33	-255
-Sapava	4	91
+Sapava	4	91	Zschopau
 Flöha	7	103
 Jöhstadt	13	-336
 Augustusburg	11	300
@@ -11727,20 +11727,20 @@ Geising	5	75
 Teplice	30	-115
 Liebstadt	33	222
 Krupka	1	-178
-Donín	1	270
+Donín	1	270	Dohna
 Heidenau	16	19
-Perno	64	-12
+Perno	64	-12	Pirna
 Chlumec	1	-262
 Stadt Wehlen	91	257
 Lovosice	21	-442
-Králův Kámen	21	404
+Králův Kámen	21	404	Königstein
 Jílové	31	-158
 Hohnstein	7	219
 Litoměřice	21	-446
 Terezín	18	-23
-Lázně Žandava	3	407
+Lázně Žandava	3	407	Bad Schandau
 Děčín	62	-136
-Sebnice	58	189
+Sebnice	58	189	Sebnitz
 Benešov nad Ploučnicí	38	-230
 Úštěk	32	-156
 Česká Kamenice	74	214
@@ -11759,7 +11759,7 @@ Jablonné v Podještědí	37	107
 Stráž pod Ralskem	40	-63
 Ralsko	3	-117
 Bělá pod Bezdězem	0	-85
-Žitava	2	395
+Žitava	2	395	Zittau
 Hrádek nad Nisou	38	-44
 Bogatynia	110	56
 Chrastava	15	-91
@@ -11799,7 +11799,7 @@ Trutnov	5	-98
 Wojcieszów	9	391
 Lubawka	78	-245
 Úpice	15	-194
-Kamenná Hora	19	271
+Kamenná Hora	19	271	Kamienna Góra
 Rtyně v Podkrkonoší	37	-278
 Bolków	30	416
 Teplice nad Metují	70	-328
@@ -11815,7 +11815,7 @@ Jedlina-Zdrój	2	-235
 Głuszyca	25	-40
 Radków	28	-181
 Jaworzyna Śląska	30	410
-Svídnice	56	-72
+Svídnice	56	-72	Świdnica
 Żarów	5	102
 Nowa Ruda	9	-365
 Pieszyce	81	133
@@ -11888,7 +11888,7 @@ Klimontów	8	137
 Ćmielów	59	236
 Koprzywnica	75	-299
 Ożarów	81	293
-Sandoměř	84	-207
+Sandoměř	84	-207	Sandomierz
 Zawichost	102	128
 Annopol	3	78
 Stalowa Wola	209	-320
@@ -11902,8 +11902,8 @@ Goraj	257	14
 Frampol	2	-49
 Biłgoraj	51	-130
 Turobin	24	280
-Zvěřinec	226	-207
-Štěbřešín	8	80
+Zvěřinec	226	-207	Zwierzyniec
+Štěbřešín	8	80	Szczebrzeszyn
 Izbica	180	198
 Krasnystaw	11	90
 Krasnobród	42	-437
@@ -12501,12 +12501,12 @@ Teuchern	26	-237
 Leuna	2	204
 Bad Dürrenberg	43	-23
 Hohenmölsen	31	-143
-Žíč	37	-108
+Žíč	37	-108	Zeitz
 Lützen	11	210
 Markranstädt	74	44
 Schkeuditz	1	91
 Pegau	34	-227
-Grojč	28	-17
+Grojč	28	-17	Groitzsch
 Meuselwitz	15	-102
 Zwenkau	26	170
 Lucka	11	-123
@@ -12519,14 +12519,14 @@ Borna	6	-256
 Kitzscher	53	41
 Frohburg	5	-108
 Naunhof	30	221
-Brandýs u Lipska	21	57
+Brandýs u Lipska	21	57	Brandis
 Eilenburg	25	124
 Bad Lausick	8	-315
 Geithain	53	-90
 Grimma	34	183
 Wurzen	12	134
 Trebsen/Mulde	11	-82
-Rochlice	47	-243
+Rochlice	47	-243	Rochlitz
 Colditz	8	84
 Geringswalde	98	-54
 Leisnig	22	84
@@ -12536,18 +12536,18 @@ Hartha	33	-182
 Dahlen	26	268
 Waldheim	18	-289
 Mügeln	32	160
-Ožice	60	61
+Ožice	60	61	Oschatz
 Döbeln	9	-181
 Belgern	8	366
 Roßwein	60	-418
 Mühlberg/Elbe	32	369
 Strehla	4	-82
 Nossen	77	-295
-Řízov	11	247
+Řízov	11	247	Riesa
 Lommatzsch	2	-109
 Zeithain	27	137
 Gröditz	109	80
-Míšeň	23	-249
+Míšeň	23	-249	Meißen
 Elsterwerda	50	299
 Großenhain	12	-171
 Wilsdruff	4	-239
@@ -12566,28 +12566,28 @@ Pulsnitz	96	68
 Großröhrsdorf	6	-37
 Bernsdorf	49	225
 Stolpen	14	-322
-Kamenec	12	221
+Kamenec	12	221	Kamenz - Kamjenc
 Lauta	0	185
 Elstra	38	-233
-Biskupice	47	-94
-Nové Město v Sasku	34	-103
+Biskupice	47	-94	Bischofswerda
+Nové Město v Sasku	34	-103	Neustadt in Sachsen
 Wittichenau - Kulow	30	360
-Hojeřice	6	48
+Hojeřice	6	48	Hoyerswerda - Wojerecy
 Wilthen	145	-338
-Budyšín	33	86
+Budyšín	33	86	Bautzen - Budyšin
 Schirgiswalde-Kirschau	4	-95
 Šluknov	21	-83
 Neusalza-Spremberg	78	34
 Weißenberg - Wóspork	128	160
-Lobava	10	-102
-Ochranov	75	-78
+Lobava	10	-102	Löbau
+Ochranov	75	-78	Herrnhut
 Reichenbach/Oberlausitz	57	124
-Nízké	24	151
+Nízké	24	151	Niesky
 Bernstadt auf dem Eigen	2	-245
-Ostřice	106	-32
+Ostřice	106	-32	Ostritz
 Rothenburg/Oberlausitz	34	318
-Zhořelec	24	-177
-Zhořelec	17	-8
+Zhořelec	24	-177	Görlitz
+Zhořelec	17	-8	Zgorzelec
 Pieńsk	37	98
 Zawidów	16	-220
 Gozdnica	35	411
@@ -12598,8 +12598,8 @@ Olszyna	86	-52
 Nowogrodziec	24	131
 Gryfów Śląski	16	-169
 Lubomierz	95	-16
-Boleslav	55	251
-Lemberk	20	-152
+Boleslav	55	251	Bolesławiec
+Lemberk	20	-152	Lwówek Śląski
 Wleń	89	-94
 Świerzawa	218	-2
 Chocianów	7	402
@@ -12620,7 +12620,7 @@ Prusice	45	70
 Trzebnica	103	-61
 Siechnice	88	-278
 Jelcz-Laskowice	199	8
-Olešnice	30	170
+Olešnice	30	170	Oleśnica
 Twardogóra	90	155
 Bierutów	70	-240
 Międzybórz	125	273
@@ -12641,7 +12641,7 @@ Złoczew	36	198
 Osjaków	185	-129
 Działoszyn	74	-172
 Pajęczno	131	30
-Zelov	224	318
+Zelov	224	318	Zelów
 Bełchatów	149	-98
 Radomsko	76	-300
 Kamieńsk	52	137
@@ -13215,7 +13215,7 @@ Thale	83	-37
 Halberstadt	14	142
 Stadt Gernrode	87	-171
 Harzgerode	8	-86
-Kvedlinburk	5	148
+Kvedlinburk	5	148	Quedlinburg
 Wegeleben	21	99
 Gröningen	44	51
 Ballenstedt	12	-213
@@ -13242,11 +13242,11 @@ Barby	10	284
 Löbejün	15	-330
 Köthen (Anhalt)	73	114
 Aken	76	99
-Srbiště	36	114
+Srbiště	36	114	Zerbst/Anhalt
 Zörbig	32	-335
 Landsberg	44	-104
 Brehna	51	32
-Desava	30	274
+Desava	30	274	Dessau
 Roßlau	0	57
 Raguhn	48	-178
 Jeßnitz (Anhalt)	9	-27
@@ -13276,10 +13276,10 @@ Doberlug-Kirchhain	138	-248
 Golßen	39	349
 Sonnewalde	40	-276
 Finsterwalde	62	-63
-Lukov	8	220
-Lubín	181	90
-Kalava	53	-195
-Lubínov	20	121
+Lukov	8	220	Luckau
+Lubín	181	90	Lübben (Spreewald) - Lubin (Błota)
+Kalava	53	-195	Calau - Kalawa
+Lubínov	20	121	Lübbenau/Spreewald - Lubnjow/Błota
 Senftenberg - Zły Komorow	36	-349
 Großräschen	7	69
 Vetschau/Spreewald - Wětošow/Błota	63	195
@@ -13287,8 +13287,8 @@ Welzow - Wjelcej	96	-199
 Drebkau - Drjowk	50	74
 Lieberose	79	329
 Spremberg - Grodk	80	-416
-Picno	31	287
-Bílá Voda	226	-355
+Picno	31	287	Peitz - Picnjo
+Bílá Voda	226	-355	Weißwasser/Oberlausitz - Běła Woda
 Forst (Lausitz) - Baršć (Łužyca)	9	241
 Guben	69	206
 Bad Muskau - Mužakow	7	-403
@@ -13300,7 +13300,7 @@ Jasień	40	-36
 Żary	130	-113
 Iłowa	56	-138
 Nowogród Bobrzański	39	298
-Zaháň	83	-184
+Zaháň	83	-184	Żagań
 Małomice	127	-60
 Szprotawa	90	10
 Kożuchów	57	180
@@ -13310,11 +13310,11 @@ Nowe Miasteczko	13	-111
 Przemków	56	-163
 Bytom Odrzański	40	203
 Sława	243	150
-Polkwis	1	-377
+Polkwis	1	-377	Polkowice
 Głogów	15	159
 Szlichtyngowa	159	51
 Wschowa	72	90
-Slezská Hora	222	-136
+Slezská Hora	222	-136	Góra
 Rydzyna	128	118
 Osieczna	9	117
 Wąsosz	17	-339
@@ -13832,11 +13832,11 @@ Tangerhütte	68	414
 Gommern	25	-361
 Burg	28	197
 Möckern	94	-130
-Jerichov	73	357
+Jerichov	73	357	Jerichow
 Loburg	51	-384
 Genthin	79	292
 Ziesar	134	-141
-Branibor nad Havolou	260	146
+Branibor nad Havolou	260	146	Brandenburg an der Havel
 Bad Belzig	37	-270
 Niemegk	102	-66
 Brück	69	114
@@ -13861,12 +13861,12 @@ Schöneiche bei Berlin	62	157
 Erkner	57	-52
 Märkisch Buchholz	10	-316
 Storkow (Mark)	167	143
-Fürstenwalde nad Sprévou	134	105
-Bezkov	182	-186
+Fürstenwalde nad Sprévou	134	105	Fürstenwalde/Spree
+Bezkov	182	-186	Beeskow
 Friedland	17	-67
 Müllrose	154	142
 Lebus	116	180
-Frankfurt nad Odrou	15	-86
+Frankfurt nad Odrou	15	-86	Frankfurt (Oder)
 Słubice	17	15
 Eisenhüttenstadt	63	-211
 Cybinka	168	49
@@ -14284,7 +14284,7 @@ Bergen	52	127
 Celle	118	-183
 Munster	5	364
 Eschede	149	-254
-Jilce	326	231
+Jilce	326	231	Uelzen
 Hankensbüttel	42	-234
 Bad Bodenteich	78	102
 Wittingen	55	-104
@@ -14306,8 +14306,8 @@ Tangermünde	27	-413
 Werben (Elbe)	10	318
 Arneburg	22	-187
 Sandau (Elbe)	44	115
-Havolín	26	36
-Ratenov	264	-219
+Havolín	26	36	Havelberg
+Ratenov	264	-219	Rathenow
 Premnitz	1	-78
 Rhinow	2	223
 Kyritz	56	192
@@ -14322,7 +14322,7 @@ Kremmen	42	-214
 Falkensee	59	-199
 Velten	90	127
 Hennigsdorf	28	-50
-Bocov	40	115
+Bocov	40	115	Oranienburg
 Hohen Neuendorf	35	-80
 Zehdenick	54	306
 Liebenwalde	59	-106
@@ -14379,7 +14379,7 @@ Mieścisko	29	-199
 Kłecko	99	-112
 Kcynia	59	360
 Janowiec Wielkopolski	2	-235
-Hnězdno	107	-221
+Hnězdno	107	-221	Gniezno
 Żnin	128	311
 Gąsawa	32	-78
 Trzemeszno	65	-209
@@ -14788,7 +14788,7 @@ Lübtheen	40	151
 Dannenberg (Elbe)	12	-203
 Hagenow	94	332
 Dömitz	71	-293
-Lenčín nad Labem	214	-47
+Lenčín nad Labem	214	-47	Lenzen (Elbe)
 Ludwigslust	24	239
 Grabow	64	-51
 Schnackenburg	1	-243
@@ -14815,7 +14815,7 @@ Lychen	6	-288
 Feldberg	118	123
 Templin	67	-212
 Woldegk	82	340
-Přemyslav	284	-142
+Přemyslav	284	-142	Prenzlau
 Angermünde	131	-300
 Brüssow	129	382
 Penkun	114	-101
@@ -15205,7 +15205,7 @@ Neukloster	35	287
 Warin	22	-65
 Brüel	12	-66
 Sternberg	113	-22
-Bycov	154	138
+Bycov	154	138	Bützow
 Goldberg	105	-260
 Schwaan	19	350
 Güstrow	69	-146
@@ -15235,7 +15235,7 @@ Torgelow	22	125
 Ueckermünde	35	107
 Eggesin	32	-55
 Nowe Warpno	203	43
-Mezizdroje	168	203
+Mezizdroje	168	203	Międzyzdroje
 Police	117	-379
 Wolin	50	295
 Stepnica	14	-193
@@ -15306,7 +15306,7 @@ Szczuczyn	228	-48
 Ełk	76	262
 Grajewo	93	-178
 Rajgród	235	83
-Augustov	290	114
+Augustov	290	114	Augustów
 Suchowola	126	-265
 Dąbrowa Białostocka	243	75
 Lipsk	55	80
@@ -15480,7 +15480,7 @@ Rerik	420	-332
 Neubukow	55	-76
 Kühlungsborn	72	117
 Kröpelin	50	-76
-Lázně Dobřany	109	34
+Lázně Dobřany	109	34	Bad Doberan
 Graal-Müritz	349	149
 Sanitz	125	-178
 Ribnitz-Damgarten	84	170
@@ -15498,10 +15498,10 @@ Garz/Rügen	269	7
 Greifswald	31	-221
 Bergen auf Rügen	49	321
 Putbus	44	-63
-Volehošť	301	-300
+Volehošť	301	-300	Wolgast
 Dziwnów	984	-26
 Trzebiatów	506	35
-Kolobřeh	310	113
+Kolobřeh	310	113	Kołobrzeg
 Gościno	77	-124
 Karlino	226	-11
 Białogard	108	-35
@@ -15724,7 +15724,7 @@ Nakskov	432	-107
 Maribo	356	-55
 Sakskøbing	129	23
 Nykøbing Falster	237	-34
-Sasnice	1773	-248
+Sasnice	1773	-248	Sassnitz
 Ustka	3217	64
 Łeba	694	178
 Lębork	192	-220
@@ -17296,7 +17296,7 @@ Kontiolahti	40	108
 Eno	306	32
 Uimaharju	96	115
 Ilomantsi	680	-241
-Vestmannaeyjar	-51211	767
+Vestmannaeyjar	-51211	767	Vestmannaeyjabær
 Kristiansund	28011	-328
 Orkanger	2118	193
 Stjørdal	1074	163
