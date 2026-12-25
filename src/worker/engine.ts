@@ -7,6 +7,7 @@ import { overpassReader } from '../core/osm';
 import { combine, joinRoutes, type Plan, type Segment } from '../core/plan';
 import { Graph, type Mode } from '../core/routing/graph';
 import type { RouteOptions } from '../core/routing/profiles';
+import { type Local, refine } from '../core/routing/haul';
 import { type Route, RouteError, Router } from '../core/routing/router';
 import { APART, stitch } from '../core/routing/stitch';
 import { type SearchHit, SearchIndex } from '../core/search';
@@ -49,7 +50,7 @@ const maps = () => packs.filter((p) => p.header.kind === 'map');
 const covering = (pts: LonLat[]) => maps().filter((p) => pts.every((q) => inBBox(p.header.bbox, q[0], q[1])))
   .sort((a, b) => LEVEL[a.header.detail ?? 'full'] - LEVEL[b.header.detail ?? 'full'] || bboxArea(a.header.bbox) - bboxArea(b.header.bbox));
 
-async function withRouter<T>(pts: LonLat[], mode: Mode, fn: (r: Router) => T): Promise<T> {
+async function withRouter<T>(pts: LonLat[], mode: Mode, fn: (r: Router, p: Pack) => T): Promise<T> {
   const all = covering(pts), usable = all.filter((p) => (mode === 'car' ? p.header.detail !== 'main' : p.header.detail === 'full'));
   if (!usable.length) {
     if (all.length) throw new RouteError('Pro toto místo máš jen silniční mapu. Stáhni si podrobnou oblast.');
@@ -57,34 +58,50 @@ async function withRouter<T>(pts: LonLat[], mode: Mode, fn: (r: Router) => T): P
     throw new RouteError(each ? APART : 'Pro toto místo nemáš staženou mapu.');
   }
   let err: unknown;
-  for (const p of usable) try { return fn(await routerOf(p)); } catch (e) { if (!(e instanceof RouteError)) throw e; err ??= e; }
+  for (const p of usable) try { return fn(await routerOf(p), p); } catch (e) { if (!(e instanceof RouteError)) throw e; err ??= e; }
   throw err;
 }
 
 const transitFor = (pts: LonLat[]) => packs.filter((p) => p.header.kind === 'transit' && pts.every((q) => { const b = p.header.bbox; return inBBox([b[0] - 0.02, b[1] - 0.015, b[2] + 0.02, b[3] + 0.015], q[0], q[1]); }))
   .sort((a, b) => bboxArea(a.header.bbox) - bboxArea(b.header.bbox));
 
+/** Místní trasy v mapách podrobnějších než `level`; výsledky se pamatují, varianty hlavní trasy mívají stejný začátek. */
+function localIn(level: 'roads' | 'main', o: RouteOptions): Local {
+  const known = new Map<string, Promise<Route | null>>();
+  return (a, b) => {
+    const k = [...a, ...b].join(), old = known.get(k);
+    if (old) return old;
+    const v = (async () => {
+      for (const p of covering([a, b])) if (LEVEL[p.header.detail ?? 'full'] < LEVEL[level]) try { return (await routerOf(p)).route([a, b], 'car', o)[0]; } catch (e) { if (!(e instanceof RouteError)) throw e; }
+      return null;
+    })();
+    known.set(k, v);
+    return v;
+  };
+}
+
 /**
  * Dálková trasa autem: místními silnicemi na nejbližší hlavní tah, po něm přes hranice a u cíle zase místními.
  */
 async function longHaul(pts: LonLat[], main: Pack, o: RouteOptions): Promise<Plan> {
-  const r = await routerOf(main), out: Route[] = [];
+  const r = await routerOf(main), local = localIn('main', o), out: Route[] = [];
   const missing = new Set<string>();
-  const hook = async (p: LonLat, which: string) => {
+  const hook = (p: LonLat, which: string): LonLat => {
     const s = r.g.snap(p[0], p[1], 'car');
     if (!s) throw new RouteError(`${which} není v dosahu žádná hlavní silnice.`);
-    return [s.lon, s.lat] as LonLat;
+    return [s.lon, s.lat];
   };
-  const local = async (a: LonLat, b: LonLat, which: string) => {
-    if (distance(a[0], a[1], b[0], b[1]) < 30) return null;
-    try { return await withRouter([a, b], 'car', (x) => x.route([a, b], 'car', o)[0]); }
-    catch { missing.add(which); return straight(a, b, (distance(a[0], a[1], b[0], b[1]) * 1.4) / 11); }
+  const air = (a: LonLat, b: LonLat, which: string) => {
+    const d = distance(a[0], a[1], b[0], b[1]);
+    if (d < 30) return null;
+    missing.add(which);
+    return straight(a, b, (d * 1.4) / 11);
   };
   for (let i = 1; i < pts.length; i++) {
-    const names = [i === 1 ? 'U startu' : `U bodu ${i}`, i === pts.length - 1 ? 'U cíle' : `U bodu ${i + 1}`];
-    const a = await hook(pts[i - 1], names[0]), b = await hook(pts[i], names[1]);
-    const first = await local(pts[i - 1], a, names[0]), last = await local(b, pts[i], names[1]);
-    out.push(...[first, r.route([a, b], 'car', o)[0], last].filter((x) => x !== null));
+    const p = pts[i - 1], q = pts[i], names = [i === 1 ? 'U startu' : `U bodu ${i}`, i === pts.length - 1 ? 'U cíle' : `U bodu ${i + 1}`];
+    const a = hook(p, names[0]), b = hook(q, names[1]);
+    const fine = await refine(r.route([a, b], 'car', o)[0], p, q, local);
+    out.push(...[fine.start ? null : air(p, a, names[0]), fine.route, fine.end ? null : air(b, q, names[1])].filter((x) => x !== null));
   }
   return { route: joinRoutes(out), notice: missing.size ? `${[...missing].join(' a ').replace(' a U', ' a u')} chybí podrobná mapa, úsek k hlavní silnici je jen vzdušnou čarou.` : undefined };
 }
@@ -145,7 +162,12 @@ const api = {
 
   async route(a: { points: LonLat[]; mode: Mode; options: RouteOptions; alternatives: number }): Promise<Plan[]> {
     try {
-      return (await withRouter(a.points, a.mode, (r) => r.route(a.points, a.mode, a.options, a.alternatives))).map((route) => ({ route }));
+      const { routes, level } = await withRouter(a.points, a.mode, (r, p) => ({ routes: r.route(a.points, a.mode, a.options, a.alternatives), level: p.header.detail }));
+      if (level !== 'roads') return routes.map((route) => ({ route }));
+      // Mapa silnic nezná každou ulici. Kde je podrobná mapa, začít a skončit podle ní.
+      const local = localIn('roads', a.options), out: Plan[] = [];
+      for (const x of routes) out.push({ route: (await refine(x, a.points[0], a.points[a.points.length - 1], local)).route });
+      return out.sort((x, y) => x.route.duration - y.route.duration);
     } catch (e) {
       const areas = maps().filter((p) => (a.mode === 'car' ? p.header.detail !== 'main' : p.header.detail === 'full'));
       if (e instanceof RouteError && a.points.every((q) => areas.some((p) => inBBox(p.header.bbox, q[0], q[1])))) try {

@@ -2,7 +2,7 @@ import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { DAY, decodeTimetable, encodeTimetable } from '../src/core/transit/format';
 import { csvRow, parseGtfs } from '../src/core/transit/gtfs';
-import { type RideLeg, Transit } from '../src/core/transit/raptor';
+import { beats, type Journey, type RideLeg, Transit } from '../src/core/transit/raptor';
 
 const D = Date.UTC(2026, 0, 5); // pondělí
 /** A–B–C tramvaj 1 každých 10 min; D (u C, 100 m) – E autobus 50; noční N přes půlnoc. */
@@ -37,6 +37,13 @@ describe('MHD', () => {
     expect(j.legs.map((l) => l.type)).toEqual(['walk', 'ride', 'walk', 'ride', 'walk']);
     expect((j.legs[3] as RideLeg).line).toBe('50'); expect(j.transfers).toBe(1);
     for (let i = 1; i < j.legs.length; i++) expect(j.legs[i].dep).toBeGreaterThanOrEqual(j.legs[i - 1].arr - 1);
+  });
+  it('pozná spojení, které je ve všem horší', () => {
+    const j = (dep: number, arr: number, walk: number, transfers = 0) => ({ dep, arr, transfers, legs: [{ type: 'walk', dep, arr: dep + walk }] }) as unknown as Journey;
+    expect(beats(j(420, 3000, 600), j(0, 3000, 1100))).toBe(true);
+    expect(beats(j(420, 3000, 1100), j(0, 3000, 600))).toBe(false); // víc chůze
+    expect(beats(j(420, 3100, 600), j(0, 3000, 600))).toBe(false); // pozdější příjezd
+    expect(beats(j(420, 3000, 600, 1), j(0, 3000, 600))).toBe(false); // přestup navíc
   });
   it('nenabídne MHD, když je chůze rychlejší', async () => {
     const t = await load();

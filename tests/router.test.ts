@@ -5,6 +5,7 @@ import { OsmData } from '../src/core/osm';
 import { DEFAULT_OPTIONS } from '../src/core/routing/profiles';
 import { Graph } from '../src/core/routing/graph';
 import { Router } from '../src/core/routing/router';
+import { refine, slice } from '../src/core/routing/haul';
 import { APART, chain, stitch } from '../src/core/routing/stitch';
 
 /** Mřížka 6×6 ulic po ~111 m; id uzlu = řádek*10+sloupec+1. */
@@ -42,6 +43,24 @@ describe('router', () => {
     const straight = near(P(0, 3), P(0, 0));
     expect(rt.route(back, 'foot', DEFAULT_OPTIONS)[0].length).toBeCloseTo(straight, 0);
     expect(rt.route(back, 'car', DEFAULT_OPTIONS)[0].length).toBeGreaterThan(straight + 200);
+  });
+  it('trasa z hrubé mapy se na krajích napojí podle podrobné', async () => {
+    const rt = grid(), from = P(0, 0), to = P(5, 4), local = async (a: [number, number], b: [number, number]) => rt.route([a, b], 'car', DEFAULT_OPTIONS)[0];
+    // Hrubá mapa se chytila o kus vedle, na začátku i na konci.
+    const main = rt.route([P(1, 1), P(4, 3)], 'car', DEFAULT_OPTIONS)[0], whole = rt.route([from, to], 'car', DEFAULT_OPTIONS)[0];
+    const { route: r, start, end } = await refine(main, from, to, local);
+    expect([start, end]).toEqual([true, true]);
+    expect(near(r.coords[0], from)).toBeLessThan(3); expect(near(r.coords.at(-1)!, to)).toBeLessThan(3);
+    expect(r.duration).toBeLessThan(whole.duration * 1.15);
+    expect(r.dist.every((d, i) => !i || d >= r.dist[i - 1]) && r.time.every((t, i) => !i || t >= r.time[i - 1] - 1e-6)).toBe(true);
+    expect(r.maneuvers.filter((m) => m.turn === 'arrive' || m.turn === 'depart').map((m) => m.turn)).toEqual(['depart', 'arrive']);
+    const none = await refine(main, from, to, async () => null);
+    expect(none.route).toBe(main); expect(none.start || none.end).toBe(false);
+  });
+  it('kousek trasy má vlastní metry i čas', () => {
+    const r = grid().route([P(0, 0), P(5, 5)], 'car', DEFAULT_OPTIONS)[0], n = r.coords.length - 1, a = slice(r, 0, 3), b = slice(r, 3, n);
+    expect(a.length + b.length).toBeCloseTo(r.length, 3); expect(a.duration + b.duration).toBeCloseTo(r.duration, 3);
+    expect(b.dist[0]).toBe(0); expect(b.time[0]).toBe(0); expect(b.maneuvers.at(-1)!.index).toBe(b.coords.length - 1);
   });
   it('start ani cíl se nechytí na jednosměrku, ze které nebo na kterou se nedá dojet', () => {
     // Slepý jednosměrný nájezd hned vedle ulice: do něj se nedá dostat, jen z něj vyjet.

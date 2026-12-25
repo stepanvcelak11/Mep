@@ -10,6 +10,9 @@ export type Leg = RideLeg | WalkLeg;
 /** Časy v sekundách od půlnoci dne dotazu. */
 export interface Journey { legs: Leg[]; dep: number; arr: number; transfers: number }
 
+const onFoot = (j: Journey) => j.legs.reduce((s, l) => s + (l.type === 'walk' ? l.arr - l.dep : 0), 0);
+export const beats = (a: Journey, b: Journey) => a.dep >= b.dep && a.arr <= b.arr && a.transfers <= b.transfers && onFoot(a) <= onFoot(b) + 60;
+
 export interface Query {
   from: [number, number]; to: [number, number];
   /** Den (UTC půlnoc kalendářního dne) a čas v s od půlnoci. */
@@ -163,7 +166,11 @@ export class Transit {
       if (!js.length) break;
       // Přestup navíc se musí vyplatit aspoň 4 minutami.
       const j = js.reduce((a, b) => (b.arr + b.transfers * 240 < a.arr + a.transfers * 240 ? b : a));
-      if (!out.some((o) => o.dep === j.dep && o.arr === j.arr)) out.push(j);
+      if (!out.some((o) => o.dep === j.dep && o.arr === j.arr)) {
+        // Pozdější odchod, stejný příjezd a ne víc chůze ani přestupů: to dřívější nemá smysl nabízet.
+        for (let k = out.length - 1; k >= 0; k--) if (beats(j, out[k])) out.splice(k, 1);
+        out.push(j);
+      }
       time = Math.max(time + 60, j.dep + 60);
       if (time > q.time + 3 * 3600) break;
     }

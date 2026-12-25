@@ -277,7 +277,7 @@ export function LibrarySheet() {
 const frame = (at: [number, number], half: number) => { const b = bboxAround(...at, half); fit([[b[0], b[1]], [b[2], b[3]]]); };
 const SIZES: [number, string][] = [[4000, '8 km'], [7500, '15 km'], [12500, '25 km']];
 export function MapsSheet() {
-  const [space, setSpace] = useState<{ usage?: number; quota?: number } | null>(null), [group, setGroup] = useState<string | null>(null);
+  const [space, setSpace] = useState<{ usage?: number; quota?: number } | null>(null), [group, setGroup] = useState<string | null | undefined>();
   useEffect(() => { void navigator.storage?.estimate?.().then(setSpace); }, [S.packs.value]);
   useEffect(() => { areaHalf.value ??= 7500; return () => { areaHalf.value = null; }; }, []);
   // Ukázat celý čtverec kolem uživatele; bez polohy kolem středu mapy.
@@ -294,6 +294,8 @@ export function MapsSheet() {
     return <li key={e.id}><button type="button" disabled={!!job || (!!p && !old)} onClick={() => void downloadPack(e)}><Icon n={p && !old ? 'check' : 'download'} /><span>{e.name}<small>{[mb(e.size), old ? 'novější verze' : p ? 'staženo' : e.detail === 'main' ? 'routování autem přes hranice' : e.detail === 'roads' ? 'silnice pro auto' : ''].filter(Boolean).join(' · ')}</small></span></button></li>;
   });
   const near = cat.filter((e) => inBBox(e.bbox, ...here) && e.detail !== 'main').sort((a, b) => bboxArea(a.bbox) - bboxArea(b.bbox)), groups = [...new Set(cat.map((e) => e.group))];
+  // Bez polohy není co doporučit, tak ať je aspoň něco vidět hned.
+  const open = group === undefined && !near.length ? groups[0] : group;
   const box = areaBox.value;
   const covered = box && S.packs.value.some((p) => p.header.kind === 'map' && (p.header.detail ?? 'full') === 'full' && bboxContains(p.header.bbox, box));
   return (
@@ -319,7 +321,7 @@ export function MapsSheet() {
 
       {cat.length > 0 && <><h3>Připravené oblasti</h3>
         {near.length > 0 && <ul class="list">{rows(near)}</ul>}
-        {groups.map((g) => <div key={g}><button type="button" class="link" aria-expanded={group === g} onClick={() => setGroup(group === g ? null : g)}>{g} ({cat.filter((e) => e.group === g).length})</button>{group === g && <ul class="list">{rows(cat.filter((e) => e.group === g))}</ul>}</div>)}</>}
+        {groups.map((g) => <div key={g}><button type="button" class="link" aria-expanded={open === g} onClick={() => setGroup(open === g ? null : g)}>{g} ({cat.filter((e) => e.group === g).length})</button>{open === g && <ul class="list">{rows(cat.filter((e) => e.group === g))}</ul>}</div>)}</>}
       <h3>Ze souboru</h3>
       <p class="meta">Mapa <b>.mep</b> od kamaráda nebo jízdní řády jako <b>GTFS .zip</b>.</p>
       <div class="row"><Btn icon="upload" disabled={!!job} onClick={pickFiles}>Vybrat soubor</Btn></div>

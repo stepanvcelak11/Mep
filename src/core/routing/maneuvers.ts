@@ -86,7 +86,8 @@ export function buildManeuvers(g: Graph, steps: Step[], coords: [number, number,
     }
     if (!options) continue;
     if (mode === 'car' && f & F.LINK && !(pf & F.LINK) && (pf & F.CLASS) <= ROAD.trunk) { add('exit', s, nm(s)); continue; }
-    const same = nm(p) === nm(s) && nm(s) !== '';
+    const phrase = (x: Step) => streetPhrase(g.names[g.name[x.d >> 1]], g.flags[x.d >> 1] & F.CLASS, true);
+    const same = nm(s) !== '' && (nm(p) === nm(s) || phrase(p) === phrase(s));
     if (turn === 'straight') { if (mode === 'car' && !same && nm(s) && nm(p) && straighter) add('straight', s, nm(s)); continue; }
     if (turn.startsWith('slight') && !straighter) continue;
     if (out.length && s.at - out[out.length - 1].at < 8 && out.length > 1) out.pop(); // dvojité kličky na křižovatce sloučit
