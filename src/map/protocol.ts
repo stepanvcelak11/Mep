@@ -4,19 +4,110 @@ import { addProtocol } from 'maplibre-gl';
 import { PbfReader } from 'pbf';
 import { PMTiles } from 'pmtiles';
 import { type Detail, Pack } from '../core/container';
-import { bboxIntersects, tileBBox } from '../core/geo';
+import { type BBox, bboxContains, bboxIntersects, tileBBox } from '../core/geo';
+import type { CatalogEntry } from '../app/state';
+import cesko from './cesko.json';
+import { fromOpenMapTiles } from './openmap';
 import type { PackInfo } from '../worker/engine';
 
-let sources: { detail: Detail; bbox: [number, number, number, number]; pm: PMTiles }[] = [];
+interface Source { detail: Detail; bbox: BBox; pm: PMTiles; houses: boolean; web: boolean }
+let local: Source[] = [], web: Source[] = [], own = new Set<string>(), entries: CatalogEntry[] = [], allowed = true;
 
 /** Napojí nainstalované balíčky na mapu; čte se po kouscích přímo ze souboru. */
 export async function setTilePacks(list: PackInfo[]) {
-  sources = await Promise.all(list.filter((p) => p.header.kind === 'map').map(async (i) => {
+  const maps = list.filter((p) => p.header.kind === 'map');
+  local = await Promise.all(maps.map(async (i) => {
     const pack = await Pack.open(i.blob);
     const key = `${i.header.id}@${i.header.created}`;
-    return { detail: i.header.detail ?? 'full', bbox: i.header.bbox, pm: new PMTiles({ getKey: () => key, getBytes: async (o, l) => ({ data: await pack.slice('tiles', o, l).arrayBuffer() }) }) };
+    return { detail: i.header.detail ?? 'full', bbox: i.header.bbox, houses: !!i.header.houses, web: false, pm: new PMTiles({ getKey: () => key, getBytes: async (o, l) => ({ data: await pack.slice('tiles', o, l).arrayBuffer() }) }) };
   }));
+  own = new Set(maps.map((p) => `${p.header.id}@${p.header.created}`));
+  joinWeb();
 }
+
+/** Co v telefonu není, čte se s internetem rovnou z balíčků na webu: jen dlaždice, na které se uživatel dívá. */
+export function setWebPacks(list: CatalogEntry[], on: boolean) { entries = list; allowed = on; joinWeb(); }
+function joinWeb() {
+  const key = (e: CatalogEntry) => `${e.id}@${e.created}`, old = new Map(web.map((s) => [s.pm.source.getKey(), s]));
+  web = !allowed ? [] : entries.filter((e) => e.kind === 'map' && e.tiles && !own.has(key(e))).map((e) => old.get(key(e)) ?? {
+    detail: (e.detail ?? 'full') as Detail, bbox: e.bbox, houses: true, web: true, pm: new PMTiles({
+      getKey: () => key(e),
+      getBytes: async (o, l, signal) => {
+        const from = e.tiles![0] + o, to = Math.min(from + l, e.tiles![0] + e.tiles![1]) - 1;
+        const r = await fetch(`${e.url}?v=${Date.parse(e.created)}`, { headers: { range: `bytes=${from}-${to}` }, signal });
+        // 200 = server poslal celý soubor; ten sem nepatří.
+        if (r.status !== 206) { void r.body?.cancel(); throw new Error(`Mapa z webu: ${r.status}`); }
+        return { data: await r.arrayBuffer() };
+      },
+    }),
+  });
+}
+
+const RING = cesko as number[];
+/** Leží bod v Česku? Hranice je zjednodušená, stačí na výběr zdroje. */
+export function inCzechia(lon: number, lat: number) {
+  const x = lon * 1000, y = lat * 1000; let r = false;
+  for (let i = 0, j = RING.length - 2; i < RING.length; j = i, i += 2) if (RING[i + 1] > y !== RING[j + 1] > y && x < ((RING[j] - RING[i]) * (y - RING[i + 1])) / (RING[j + 1] - RING[i + 1]) + RING[i]) r = !r;
+  return r;
+}
+const domestic = (b: BBox) => [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]], [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]].every(([x, y]) => inCzechia(x, y));
+
+/** Zbytek Evropy: volně dostupné dlaždice OpenFreeMap ze stejných dat OpenStreetMap. Adresa se mění s každým vydáním. */
+let planet: Promise<string> | null = null;
+const planetUrl = () => (planet ??= fetch('https://tiles.openfreemap.org/planet').then(async (r) => { if (!r.ok) throw new Error(`OpenFreeMap: ${r.status}`); return ((await r.json()) as { tiles: string[] }).tiles[0]; }).catch((e) => { planet = null; throw e; }));
+async function abroad(z: number, x: number, y: number, signal?: AbortSignal): Promise<Uint8Array> {
+  const r = await fetch((await planetUrl()).replace('{z}', `${z}`).replace('{x}', `${x}`).replace('{y}', `${y}`), { signal });
+  if (r.status === 404 || r.status === 204) return new Uint8Array(0);
+  if (!r.ok) { planet = null; throw new Error(`OpenFreeMap: ${r.status}`); }
+  return fromOpenMapTiles(new Uint8Array(await r.arrayBuffer()));
+}
+
+/** Už prohlédnuté dlaždice z webu zůstanou chvíli v telefonu, takže se neplatí dvakrát a něco je vidět i bez signálu. */
+const SEEN = 'dlazdice-1', FRESH = 14 * 864e5, KEEP = 3000;
+let writes = 0;
+async function seen(path: string, load: () => Promise<Uint8Array>): Promise<Uint8Array> {
+  const c = await globalThis.caches?.open(SEEN).catch(() => null), url = `https://dlazdice.invalid/${path}`, hit = await c?.match(url).catch(() => undefined);
+  const old = hit && (async () => new Uint8Array(await hit.arrayBuffer()));
+  if (old && (!navigator.onLine || Date.now() - Number(hit.headers.get('x-kdy')) < FRESH)) return old();
+  if (!navigator.onLine) throw new Error('offline');
+  try {
+    const d = await load();
+    void c?.put(url, new Response(d.slice(), { headers: { 'x-kdy': `${Date.now()}` } })).then(async () => { if (++writes % 200 === 0) { const ks = await c.keys(); for (const k of ks.slice(0, Math.max(0, ks.length - KEEP))) await c.delete(k); } }).catch(() => {});
+    return d;
+  } catch (e) { if (old && (e as Error).name !== 'AbortError') return old(); throw e; }
+}
+
+const read = async (list: Source[], z: number, x: number, y: number, signal?: AbortSignal) => {
+  const hits = await Promise.all(list.map((s) => s.pm.getZxy(z, x, y, signal)));
+  const data = hits.flatMap((h) => (h?.data.byteLength ? [new Uint8Array(h.data)] : []));
+  return data.length ? mergeTiles(data) : new Uint8Array(0);
+};
+/** Něco se bez internetu nenačetlo; po připojení má smysl mapu obnovit. */
+export let missed = false;
+export const forgetMissed = () => { missed = false; };
+
+export async function tile(detail: Detail, z: number, x: number, y: number, signal?: AbortSignal): Promise<Uint8Array> {
+  const box = tileBBox(z, x, y), hit = (s: Source) => s.detail === detail && bboxIntersects(s.bbox, box), covers = (s: Source) => bboxContains(s.bbox, box);
+  const here = local.filter(hit), whole = here.find((s) => s.houses && covers(s)) ?? (detail === 'full' ? undefined : here.find(covers));
+  if (whole && (detail !== 'full' || domestic(box) || !czechOnly(whole))) return read([whole], z, x, y);
+  if (!allowed) return read(here, z, x, y);
+  const there = web.filter(hit);
+  try {
+    if (detail !== 'full') return there.length ? await seen(`${detail}/${z}/${x}/${y}`, () => read([there.find(covers) ?? there].flat(), z, x, y, signal)) : await read(here, z, x, y);
+    if (z < 8 || (z < 11 && here.length)) return await read(here, z, x, y);
+    if (z > 10 && domestic(box)) {
+      const one = there.find(covers), many = [...here.filter((s) => s.houses), ...there];
+      if (one || many.length) return await seen(`full/${z}/${x}/${y}`, () => read(one ? [one] : many, z, x, y, signal));
+    }
+    return await seen(`evropa/${z}/${x}/${y}`, () => abroad(z, x, y, signal));
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw e;
+    missed = true;
+    return read(here, z, x, y);
+  }
+}
+/** Český díl končí na hranici; vlastní stažený čtverec má data všude. */
+const czechOnly = (s: Source) => /^cz-/.test(s.pm.source.getKey());
 
 /** Dlaždice na hranici více oblastí se složí z obou. */
 export function mergeTiles(tiles: Uint8Array[]): Uint8Array {
@@ -32,12 +123,10 @@ export function mergeTiles(tiles: Uint8Array[]): Uint8Array {
 }
 
 export function registerProtocols() {
-  addProtocol('mep', async ({ url }) => {
+  addProtocol('mep', async ({ url }, abort) => {
     const [, detail, z, x, y] = /^mep:\/\/(\w+)\/(\d+)\/(\d+)\/(\d+)\?/.exec(url) ?? [];
-    const box = tileBBox(+z, +x, +y);
-    const hits = await Promise.all(sources.filter((s) => s.detail === detail && bboxIntersects(s.bbox, box)).map((s) => s.pm.getZxy(+z, +x, +y)));
-    const data = hits.flatMap((h) => (h?.data.byteLength ? [new Uint8Array(h.data)] : []));
-    return { data: data.length ? mergeTiles(data).slice().buffer : new ArrayBuffer(0) };
+    try { return { data: (await tile(detail as Detail, +z, +x, +y, abort.signal)).slice().buffer }; }
+    catch (e) { if (!abort.signal.aborted) console.info((e as Error).message); return { data: new ArrayBuffer(0) }; }
   });
 
   // Písma: přibalené rozsahy pokrývají latinku, řečtinu a cyrilici, zbytek se tiše vynechá.

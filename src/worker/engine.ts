@@ -46,7 +46,7 @@ const routerOf = (p: Pack) => lazy(routers, p, async () => {
   if (p.header.detail === 'main') g.reach = 40000;
   return new Router(g, await demOf(p));
 }, 3);
-const indexOf = (p: Pack) => lazy(indexes, p, async () => SearchIndex.decode(await p.read('search')));
+const indexOf = (p: Pack) => lazy(indexes, p, async () => SearchIndex.decode(await p.read('search')), 10);
 /** Města Evropy a obce Česka jsou v aplikaci vždy, i bez stažené mapy. */
 let places: Promise<SearchIndex> | null = null;
 const placesOf = () => (places ??= fetch(new URL('../core/places.txt', import.meta.url)).then(async (r) => { if (!r.ok) throw new Error(); return decodePlaces(await r.text()); }).catch((e) => { places = null; throw e; }));
@@ -114,6 +114,23 @@ async function longHaul(pts: LonLat[], main: Pack, o: RouteOptions): Promise<Pla
   return { route: joinRoutes(out), notice: missing.size ? `${[...missing].join(' a ').replace(' a U', ' a u')} chybí podrobná mapa, úsek k hlavní silnici je jen vzdušnou čarou.` : undefined };
 }
 
+const full = () => maps().filter((p) => (p.header.detail ?? 'full') === 'full');
+const away = (p: Pack, [x, y]: LonLat) => { const b = p.header.bbox; return distance(x, y, Math.min(b[2], Math.max(b[0], x)), Math.min(b[3], Math.max(b[1], y))); };
+const closest = (at: LonLat, n: number) => full().sort((p, q) => away(p, at) - away(q, at)).slice(0, n);
+/**
+ * Kde hledat: celé Česko má přes 80 dílů a jejich rejstříky by se do paměti telefonu nevešly.
+ * Stačí díly kolem uživatele a kolem měst, která v dotazu zmínil („Dlouhá Praha“).
+ */
+async function searchable(q: string, near: LonLat | null): Promise<Pack[]> {
+  const f = full();
+  if (f.length <= 6) return maps();
+  const x = await placesOf().catch(() => null), words = fold(q).split(/[\s,]+/).filter((w) => w.length > 2 && !/\d/.test(w)), at: LonLat[] = near ? [near] : [];
+  for (const w of [q, ...words]) for (const h of x?.find(w, near, 2) ?? []) if (called(h, fold(w.trim()))) at.push([h.lon, h.lat]);
+  const pick = new Set(near ? closest(near, 4) : []);
+  for (const p of at) { const c = covering([p]).find((m) => f.includes(m)); if (c && pick.size < 7) pick.add(c); }
+  return [...pick, ...maps().filter((p) => !f.includes(p))];
+}
+
 const infos = (): PackInfo[] => packs.map((p) => ({ header: p.header, blob: p.blob, size: p.blob.size }));
 const refresh = async () => { packs = await listPacks(); return infos(); };
 const slug = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'oblast';
@@ -148,7 +165,7 @@ const api = {
   async buildArea(a: { name: string; bbox: BBox }, say: Progress) {
     say('Čekám na data OSM', null);
     // Město 8 × 8 km má přes 50 MB. Větší oblast po čtvrtinách, ať se odpověď vejde do paměti telefonu.
-    const parts = splitBBox(a.bbox, bboxArea(a.bbox) > 0.012 ? 2 : 1), reader = overpassReader();
+    const parts = splitBBox(a.bbox, Math.min(5, Math.ceil(Math.sqrt(bboxArea(a.bbox) / 0.02)))), reader = overpassReader();
     let done = 0;
     for (const [i, b] of parts.entries()) {
       const label = parts.length > 1 ? `Stahuji OSM ${i + 1}/${parts.length}` : 'Stahuji OSM';
@@ -231,7 +248,7 @@ const api = {
   },
 
   async search(a: { q: string; near: LonLat | null }): Promise<SearchHit[]> {
-    const all = await Promise.all(maps().map(async (p) => (await indexOf(p)).find(a.q, a.near)));
+    const near = await searchable(a.q, a.near), all = await Promise.all(near.map(async (p) => (await indexOf(p)).find(a.q, a.near)));
     const seen = new Set<string>(), out: SearchHit[] = [];
     // Překrývající se balíčky vracejí totéž místo dvakrát.
     for (let i = 0; i < 12; i++) for (const l of all) {
@@ -243,8 +260,8 @@ const api = {
     const extra = far.filter((h) => !out.some((o) => o.name === h.name && distance(o.lon, o.lat, h.lon, h.lat) < 5000)).slice(0, 5).map((h) => ({ ...h, away: true }));
     for (const o of out) if (far.some((h) => o.name === h.name && distance(o.lon, o.lat, h.lon, h.lat) < 5000)) o.away = true;
     if (!out.length && !extra.length) {
-      const near = (await Promise.all(maps().map(async (p) => (await indexOf(p)).fuzzy(a.q, a.near)))).flat(), towns = (await placesOf().then((x) => x.fuzzy(a.q, a.near), () => [])).map((h) => ({ ...h, away: !detailed([h.lon, h.lat]) }));
-      return [...towns, ...near].filter((h, i, l) => l.findIndex((o) => o.name === h.name && distance(o.lon, o.lat, h.lon, h.lat) < 5000) === i).slice(0, 8);
+      const alike = (await Promise.all(near.map(async (p) => (await indexOf(p)).fuzzy(a.q, a.near)))).flat(), towns = (await placesOf().then((x) => x.fuzzy(a.q, a.near), () => [])).map((h) => ({ ...h, away: !detailed([h.lon, h.lat]) }));
+      return [...towns, ...alike].filter((h, i, l) => l.findIndex((o) => o.name === h.name && distance(o.lon, o.lat, h.lon, h.lat) < 5000) === i).slice(0, 8);
     }
     // „Salzburg“ je u nás Salcburk: když tak nic nezačíná, nabídnout i města, která se píšou podobně.
     const q = fold(a.q.trim()), alike = [...out, ...extra].some((h) => called(h, q)) ? [] : (await placesOf().then((x) => x.fuzzy(a.q, a.near, 2), () => [])).filter((h) => h.kind !== 'village').map((h) => ({ ...h, away: !detailed([h.lon, h.lat]) }));
@@ -257,7 +274,7 @@ const api = {
   async towns(a: { q: string; near: LonLat | null }): Promise<SearchHit[]> { const x = await placesOf(), r = x.find(a.q, a.near, 6); const q = fold(a.q.trim()), same = (h: SearchHit) => fold(h.name) === q || fold(h.context) === q; return r.some((h) => called(h, q)) ? [...r.filter(same), ...r.filter((h) => !same(h))] : [...x.fuzzy(a.q, a.near, 3), ...r].filter((h, i, l) => l.findIndex((o) => o.name === h.name && distance(o.lon, o.lat, h.lon, h.lat) < 5000) === i).slice(0, 6); },
 
   async nearby(a: { kinds: string[]; at: LonLat }): Promise<SearchHit[]> {
-    const all = (await Promise.all(maps().filter((p) => (p.header.detail ?? 'full') === 'full').map(async (p) => (await indexOf(p)).nearby(a.kinds, a.at)))).flat().sort((x, y) => x.dist! - y.dist!);
+    const all = (await Promise.all(closest(a.at, 5).filter((p) => away(p, a.at) < 30000).map(async (p) => (await indexOf(p)).nearby(a.kinds, a.at)))).flat().sort((x, y) => x.dist! - y.dist!);
     // Překrývající se oblasti obsahují totéž místo dvakrát.
     return all.filter((h, i) => !all.slice(0, i).some((o) => o.name === h.name && distance(o.lon, o.lat, h.lon, h.lat) < 15)).slice(0, 15);
   },

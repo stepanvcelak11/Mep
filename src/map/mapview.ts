@@ -7,6 +7,7 @@ import { readable } from '../core/color';
 import { compass } from '../app/gps';
 import { cuts } from '../app/recorder';
 import { splitAt } from '../core/stats';
+import { reload, webMap } from '../app/packs';
 import { accent, dim, follow, gps, itemId, items, job, layers, mode, nav, packs, panel, picked, plan, planIndex, plans, points, puckColor, rec, settings, stops, theme, view } from '../app/state';
 import { setStop } from '../app/planner';
 import { addIcons, GLYPH } from './icons';
@@ -59,8 +60,8 @@ function overlays(color: string, me: string, dark: boolean, wide: number): Layer
 
 export function createMap(el: HTMLElement, onTap: (lon: number, lat: number, name: string, hold: boolean) => void) {
   const saved = JSON.parse(localStorage.getItem('mep-view') ?? 'null') as { center: [number, number]; zoom: number } | null;
-  const levels = computed(() => LEVELS.map((l) => l.id).filter((id) => packs.value.some((p) => p.header.kind === 'map' && (p.header.detail ?? 'full') === id)));
-  const version = computed(() => packs.value.map((p) => p.header.created).join().replace(/\D/g, '').slice(-24) || '0');
+  const levels = computed(() => LEVELS.map((l) => l.id).filter((id) => webMap.value || packs.value.some((p) => p.header.kind === 'map' && (p.header.detail ?? 'full') === id)));
+  const version = computed(() => packs.value.map((p) => p.header.created).join().replace(/\D/g, '').slice(-24) + `-${reload.value}`);
   const compose = () => {
     const s = buildStyle({ theme: theme.value, mode: mode.value, layers: layers.value, levels: levels.value, version: version.value });
     for (const [id, d] of Object.entries(data)) s.sources[id] = { type: 'geojson', data: d };

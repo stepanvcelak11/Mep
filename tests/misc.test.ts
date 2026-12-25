@@ -1,4 +1,9 @@
-import { distance } from '../src/core/geo';
+import { VectorTile } from '@mapbox/vector-tile';
+import { fromVectorTileJs } from '@maplibre/vt-pbf';
+import { PbfReader } from 'pbf';
+import { fromOpenMapTiles, translate } from '../src/map/openmap';
+import { grid } from '../tools/grid';
+import { distance, inBBox } from '../src/core/geo';
 import { readFileSync } from 'node:fs';
 import { decodePlaces, encodePlaces } from '../src/core/places';
 import { ROAD } from '../src/core/tags';
@@ -140,5 +145,32 @@ describe('překlepy v hledání', () => {
   it('odpustí jedno až dvě písmena', () => {
     const ix = decodePlaces(readFileSync(new URL('../src/core/places.txt', import.meta.url), 'utf8')), f = (q: string) => ix.fuzzy(q, [16.6, 49.2])[0]?.name;
     expect(f('olomuoc')).toBe('Olomouc'); expect(f('salzburg')).toBe('Salcburk'); expect(f('xyzqwv')).toBeUndefined(); expect(f('ab')).toBeUndefined();
+  });
+});
+
+describe('mapa Evropy z internetu', () => {
+  it('přeloží prvky OpenMapTiles do vrstev našeho stylu', () => {
+    expect(translate('transportation', { class: 'minor' })).toEqual(['road', { k: 'residential' }]);
+    expect(translate('transportation', { class: 'path', subclass: 'steps' })).toEqual(['road', { k: 'steps' }]);
+    expect(translate('transportation', { class: 'path', subclass: 'platform' })).toBeNull();
+    expect(translate('transportation', { class: 'primary', ramp: 1, brunnel: 'tunnel', oneway: -1 })).toEqual(['road', { k: 'primary', ln: 1, tn: 1, ow: -1 }]);
+    expect(translate('transportation_name', { class: 'minor', name: 'Hauptstraße', ref: 'x' })).toEqual(['road', { k: 'name', n: 'Hauptstraße' }]);
+    expect(translate('place', { class: 'city', name: 'Wien', 'name:cs': 'Vídeň', rank: 2 })).toEqual(['place', { k: 'city', n: 'Vídeň', rank: 1, pop: 98 }]);
+    expect(translate('housenumber', { housenumber: '12' })).toEqual(['house', { n: '12' }]);
+    expect(translate('boundary', {})).toBeNull();
+  });
+  it('dlaždice má podklad a geometrii v původních souřadnicích', () => {
+    const src = fromVectorTileJs({ layers: { building: { name: 'building', version: 2, extent: 4096, length: 1, feature: () => ({ id: undefined, type: 3, extent: 4096, properties: {}, loadGeometry: () => [[{ x: 10, y: 10 }, { x: 60, y: 10 }, { x: 60, y: 60 }, { x: 10, y: 10 }]] }) as never } } });
+    const l = new VectorTile(new PbfReader(fromOpenMapTiles(src))).layers;
+    expect(Object.keys(l).sort()).toEqual(['building', 'ground']);
+    expect(l.building.feature(0).loadGeometry()[0][1]).toMatchObject({ x: 60, y: 10 });
+  });
+});
+describe('díly Česka', () => {
+  it('pokrývají každou obec a sousední se překrývají', async () => {
+    const g = grid(), x = decodePlaces(readFileSync('src/core/places.txt', 'utf8'));
+    for (const q of ['Třebíč', 'Aš', 'Znojmo', 'Jablunkov', 'Varnsdorf', 'Vyšší Brod', 'Telč', 'Mikulov']) { const h = x.find(q, [15.5, 49.8], 1)[0]; expect(g.some((c) => inBBox(c.bbox, h.lon, h.lat)), q).toBe(true); }
+    const a = g.find((c) => c.id === 'cz-g4')!, b = g.find((c) => c.id === 'cz-h4')!;
+    expect(a.bbox[2] - b.bbox[0]).toBeCloseTo(0.024, 3);
   });
 });

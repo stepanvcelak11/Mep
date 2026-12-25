@@ -51,6 +51,8 @@ function level(src: Detail, p: Palette, { mode, layers: on, theme }: StyleInput)
   add({ id: 'water', type: 'fill', 'source-layer': 'water', paint: { 'fill-color': p.water } });
   if (on.contours) add({ id: 'contour', type: 'line', 'source-layer': 'contour', minzoom: 12, paint: { 'line-color': p.contour, 'line-width': ['match', ['get', 'm'], 1, sun ? 1.3 : 1, sun ? 0.7 : 0.5], 'line-opacity': linear(12, 0.4, 14, 0.75) } });
 
+  add({ id: 'building', type: 'fill', 'source-layer': 'building', minzoom: 13.5, paint: { 'fill-color': p.building, 'fill-outline-color': p.buildingEdge, 'fill-opacity': linear(13.5, 0, 14.5, 1) } });
+
   // Trajekty a železnice
   add({ id: 'ferry', type: 'line', 'source-layer': 'road', filter: is('k', 'ferry'), paint: { 'line-color': p.waterText, 'line-width': 1.2, 'line-dasharray': [4, 3] } });
   add({ id: 'rail', type: 'line', 'source-layer': 'rail', paint: { 'line-color': p.rail, 'line-width': zoom(9, 0.5, 14, ['match', ['get', 'k'], 'rail', 1.6, 0.8], 17, ['match', ['get', 'k'], 'rail', 3, 1.6]), 'line-opacity': car ? 0.6 : 1 } });
@@ -93,7 +95,7 @@ function level(src: Detail, p: Palette, { mode, layers: on, theme }: StyleInput)
   if (car) add({ id: 'oneway', type: 'symbol', 'source-layer': 'road', minzoom: 15, filter: ['has', 'ow'], layout: { 'symbol-placement': 'line', 'symbol-spacing': 130, 'icon-image': 'oneway', 'icon-rotate': ['match', ['get', 'ow'], -1, 180, 0], 'icon-rotation-alignment': 'map', 'icon-size': 0.9, 'icon-padding': 0 } });
   if (on.contours) add({ id: 'contour-text', type: 'symbol', 'source-layer': 'contour', minzoom: 13.5, filter: ['==', ['get', 'm'], 1], layout: { 'symbol-placement': 'line', 'text-field': ['to-string', ['get', 'e']], 'text-font': REG, 'text-size': 10, 'symbol-spacing': 350 }, paint: { 'text-color': p.contourText, ...halo } });
   add({ id: 'road-name', type: 'symbol', 'source-layer': 'road', minzoom: 13.5, filter: ['all', ['has', 'n'], ['!=', ['get', 'k'], 'ferry']], layout: { 'symbol-placement': 'line', 'text-field': ['get', 'n'], 'text-font': REG, 'text-size': linear(13, 10, 18, sun ? 16 : 14), 'symbol-spacing': 300, 'text-max-angle': 35 }, paint: { 'text-color': p.text, ...halo } });
-  add({ id: 'road-ref', type: 'symbol', 'source-layer': 'road', minzoom: car ? 7 : 11, filter: ['all', ['has', 'r'], is('k', 'motorway', 'trunk', 'primary', 'secondary'), ['!=', ['get', 'ln'], 1]], layout: { 'symbol-placement': 'line', 'text-field': ['get', 'r'], 'text-font': MED, 'text-size': 11, 'symbol-spacing': 280, 'text-rotation-alignment': 'viewport' }, paint: { 'text-color': p.text, 'text-halo-color': theme === 'night' ? '#3a2a16' : '#ffe9b8', 'text-halo-width': 2.5 } });
+  add({ id: 'road-ref', type: 'symbol', 'source-layer': 'road', minzoom: car ? 7 : 11, filter: ['all', ['has', 'r'], is('k', 'motorway', 'trunk', 'primary', 'secondary', 'name'), ['!=', ['get', 'ln'], 1]], layout: { 'symbol-placement': 'line', 'text-field': ['get', 'r'], 'text-font': MED, 'text-size': 11, 'symbol-spacing': 280, 'text-rotation-alignment': 'viewport' }, paint: { 'text-color': p.text, 'text-halo-color': theme === 'night' ? '#3a2a16' : '#ffe9b8', 'text-halo-width': 2.5 } });
   if (on.limits) add({ id: 'limit', type: 'symbol', 'source-layer': 'road', minzoom: 14.5, filter: ['has', 'sp'], layout: { 'symbol-placement': 'line-center', 'icon-image': 'limit', 'icon-size': 0.95, 'icon-rotation-alignment': 'viewport', 'text-rotation-alignment': 'viewport', 'text-field': ['to-string', ['get', 'sp']], 'text-font': MED, 'text-size': 10, 'icon-padding': 30 }, paint: { 'text-color': '#111' } });
 
   const kinds = (Object.keys(POI_GROUP) as LayerKey[]).filter((k) => on[k]).flatMap((k) => POI_GROUP[k]!);
@@ -107,6 +109,7 @@ function level(src: Detail, p: Palette, { mode, layers: on, theme }: StyleInput)
     poi('poi', 14.5, kinds.filter((k) => k !== 'bench' && !early.includes(k)));
     poi('poi-top', 12, kinds.filter((k) => early.includes(k)));
   }
+  add({ id: 'house', type: 'symbol', 'source-layer': 'house', minzoom: 16.5, layout: { 'text-field': ['get', 'n'], 'text-font': REG, 'text-size': linear(16, 9, 18.5, sun ? 14 : 12), 'text-padding': 1 }, paint: { 'text-color': p.textSoft, ...halo } });
   add({ id: 'water-name', type: 'symbol', 'source-layer': 'water', minzoom: 12, filter: ['has', 'n'], layout: { 'text-field': ['get', 'n'], 'text-font': ITA, 'text-size': 11, 'text-max-width': 6 }, paint: { 'text-color': p.waterText, ...halo } });
   add({ id: 'river-name', type: 'symbol', 'source-layer': 'waterway', minzoom: 12, filter: ['has', 'n'], layout: { 'symbol-placement': 'line', 'text-field': ['get', 'n'], 'text-font': ITA, 'text-size': 11, 'symbol-spacing': 400 }, paint: { 'text-color': p.waterText, ...halo } });
   add({ id: 'place-small', type: 'symbol', 'source-layer': 'place', minzoom: 10, maxzoom: 17, filter: ['>=', ['get', 'rank'], 4], layout: { 'text-field': ['get', 'n'], 'text-font': REG, 'text-size': linear(10, 10, 15, 14), 'symbol-sort-key': ['get', 'rank'], 'text-max-width': 7 }, paint: { 'text-color': p.textSoft, ...halo } });

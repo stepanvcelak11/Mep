@@ -32,13 +32,21 @@ jobs:
         uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with: { path: data, key: "osm-cesko-${{ env.WEEK }}" }
+      - if: steps.cache.outputs.cache-hit != 'true'
         run: |
           # Odkládací prostor: při špičce radši zpomalit než přijít o celý běh.
           sudo fallocate -l 12G /swap-mep && sudo chmod 600 /swap-mep && sudo mkswap /swap-mep > /dev/null && sudo swapon /swap-mep && free -m
           sudo apt-get update -qq && sudo apt-get install -y -qq osmium-tool jq
           npm ci
-          curl --retry 8 --retry-delay 20 --retry-all-errors --connect-timeout 20 -fsSL -o cz.osm.pbf https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf
-          tools/build-regions.sh cz.osm.pbf out
+          mkdir -p data
+          # Geofabrik občas neodpovídá; druhý server má stejná data OpenStreetMap.
+          for u in https://download.geofabrik.de/europe/czech-republic-latest.osm.pbf https://download.openstreetmap.fr/extracts/europe/czech_republic-latest.osm.pbf; do
+            [ -s data/cz.osm.pbf ] || curl --retry 2 --retry-delay 10 --retry-all-errors --connect-timeout 20 -fsSL -o data/cz.osm.pbf "$u" || rm -f data/cz.osm.pbf
+          done
+          ls -l data && osmium fileinfo data/cz.osm.pbf
+          tools/build-regions.sh data/cz.osm.pbf out
       - run: ls -lh out && du -sh out
 
   europe-data:

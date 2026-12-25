@@ -1,5 +1,8 @@
 /** Živá kontrola služeb, na kterých závisí aplikace v telefonu: mapa okolí (Overpass), výšky a počasí. */
-import { bboxAround, distance } from '../src/core/geo';
+import { VectorTile } from '@mapbox/vector-tile';
+import { PbfReader } from 'pbf';
+import { fromOpenMapTiles } from '../src/map/openmap';
+import { bboxAround, distance, latToTile, lonToTile } from '../src/core/geo';
 import { buildPack } from '../src/core/builder';
 import { fromOverpass } from '../src/core/osm';
 import { cellKey, parseForecast, requestUrl } from '../src/core/weather';
@@ -22,6 +25,17 @@ await check('Stáhnout okolí (Brno, 8 km)', async () => {
   const pack = await buildPack(fromOverpass(json as never), { id: 'test', name: 'Test', bbox, detail: 'full', fetchTerrarium: null, onProgress: () => {} } as never);
   if (pack.byteLength < 300000) throw new Error(`Mapa je podezřele malá: ${pack.byteLength} B`);
   return `staženo ${(bytes / 1e6).toFixed(1)} MB, mapa ${(pack.byteLength / 1e6).toFixed(1)} MB`;
+});
+for (const [place, lon, lat] of [['vesnice Sankt Gilgen', 13.364, 47.767], ['Paříž', 2.3522, 48.8566]] as const) await check(`Podrobná Evropa online (${place})`, async () => {
+  const j = await fetch('https://tiles.openfreemap.org/planet', { headers: { Origin: 'https://example.org' } });
+  if (!j.ok || !j.headers.get('access-control-allow-origin')) throw new Error(`HTTP ${j.status}, CORS ${j.headers.get('access-control-allow-origin')}`);
+  const x = Math.floor(lonToTile(lon, 14)), y = Math.floor(latToTile(lat, 14)), url = ((await j.json()) as { tiles: string[] }).tiles[0].replace('{z}', '14').replace('{x}', `${x}`).replace('{y}', `${y}`);
+  const r = await fetch(url, { headers: { Origin: 'https://example.org' } });
+  if (!r.ok || !r.headers.get('access-control-allow-origin')) throw new Error(`HTTP ${r.status}, CORS ${r.headers.get('access-control-allow-origin')}`);
+  const raw = new Uint8Array(await r.arrayBuffer()), l = new VectorTile(new PbfReader(fromOpenMapTiles(raw))).layers;
+  const got = Object.entries(l).map(([k, v]) => `${k} ${v.length}`).join(', '), names = Array.from({ length: l.road?.length ?? 0 }, (_, i) => l.road.feature(i).properties.n).filter(Boolean).slice(0, 3);
+  if (!(l.building?.length > 20) || !(l.road?.length > 20) || !names.length) throw new Error(`Chybí domy nebo ulice: ${got}`);
+  return `${(raw.length / 1e3).toFixed(0)} kB: ${got}; ${names.join(', ')}`;
 });
 await check('Výšky (AWS)', async () => { const r = await fetch('https://s3.amazonaws.com/elevation-tiles-prod/terrarium/12/2236/1405.png', { headers: { Origin: 'https://example.org' } }); if (!r.ok || !r.headers.get('access-control-allow-origin')) throw new Error(`HTTP ${r.status}, CORS ${r.headers.get('access-control-allow-origin')}`); return `${(await r.arrayBuffer()).byteLength} B`; });
 await check('Počasí (Open-Meteo)', async () => {

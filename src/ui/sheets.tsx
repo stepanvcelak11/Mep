@@ -10,7 +10,8 @@ import { dayTime, hm, km, latLon, mb, mins, MODE } from '../app/format';
 import { call } from '../app/engine';
 import { backup, exportPlan, importFiles, patchItem, removePoint, savePlan, savePoint, setRole } from '../app/library';
 import { startNav } from '../app/navigation';
-import { buildArea, downloadPack, removePack } from '../app/packs';
+import { buildArea, cellAt, cells, cellsAround, downloadMany, downloadPack, isCell, mapped, neededFor, removeCells, removePack } from '../app/packs';
+import { inCzechia } from '../map/protocol';
 import { clearPlan, findLoops, ME, planFrom, planTo, resolved, setStop } from '../app/planner';
 import { clearStand, corrected, standHere, startGps } from '../app/gps';
 import { DuskNote, openItem, whenText } from './trips';
@@ -94,7 +95,7 @@ export function PointSheet() {
   if (!p) return null;
   const saved = S.points.value.find((q) => Math.abs(q.lon - p.lon) < 1e-5 && Math.abs(q.lat - p.lat) < 1e-5);
   const title = p.label || info?.label || 'Bod na mapě', place = { ...p, label: title };
-  const me = S.gps.value, mapped = !S.packsLoaded.value || S.packs.value.some((q) => q.header.kind === 'map' && (q.header.detail ?? 'full') === 'full' && inBBox(q.header.bbox, p.lon, p.lat));
+  const me = S.gps.value, known = !S.packsLoaded.value || mapped([p.lon, p.lat]);
   const share = async () => {
     const url = `${location.origin}${location.pathname}#p=${p.lat.toFixed(5)},${p.lon.toFixed(5)}`, text = `${title}\n${latLon(p.lat, p.lon)}`;
     try { if (navigator.share) await navigator.share({ title, text, url }); else { await navigator.clipboard.writeText(`${text}\n${url}`); S.say('Zkopírováno'); } } catch { /* zrušeno */ }
@@ -108,7 +109,7 @@ export function PointSheet() {
           : <Btn icon="star" onClick={() => { const n = prompt('Název bodu', title); if (n?.trim()) void savePoint({ name: n.trim(), lon: p.lon, lat: p.lat }).then(() => S.say('Bod uložen')); }}>Uložit</Btn>}
         {ROLES.map(([r]) => !S.points.value.some((x) => x.role === r) && <Btn icon={r} onClick={() => void setRole(r, p).then(() => S.say(r === 'home' ? 'Domov uložen. Najdeš ho v hledání.' : 'Práce uložena. Najdeš ji v hledání.'))}>{r === 'home' ? 'Tady bydlím' : 'Tady pracuju'}</Btn>)}
         <Btn icon="share" onClick={() => void share()}>Sdílet</Btn>
-        {!mapped && <Btn icon="download" onClick={() => { areaAt.value = [p.lon, p.lat]; S.panel.value = 'maps'; }}>Stáhnout mapu okolí</Btn>}
+        {!known && <Btn icon="download" onClick={() => { areaAt.value = [p.lon, p.lat]; S.panel.value = 'maps'; }}>Stáhnout mapu okolí</Btn>}
         {me && S.settings.value.precise && distance(me.lon, me.lat, p.lon, p.lat) < 60 && <Btn icon="locate" onClick={() => { if (standHere(p.lon, p.lat)) { S.panel.value = 'none'; S.say('Poloha opravena. Platí 10 minut nebo 100 metrů.'); } else S.say('Oprava nejde, GPS je teď příliš nepřesná.'); }}>Tady stojím</Btn>}
       </div>
     </Sheet>
@@ -156,6 +157,7 @@ export function PlanSheet() {
   const [more, setMore] = useState(false), [when, setWhen] = useState(!!S.departAt.value);
   const labels = ['Odkud', 'Kam'], end = st[st.length - 1];
   const missing = S.planError.value && /mapu|oblast/.test(S.planError.value);
+  const at = missing ? resolved() : null, need = at && neededFor(at, S.mode.value === 'car');
   const local = (ms: number) => { const d = new Date(ms - new Date(ms).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
   return (
     <Sheet title="Trasa" onClose={() => { clearPlan(); S.panel.value = 'none'; }} foot={p ? <PlanActions name={end ? `${st[0]?.label ?? ''} – ${end.label}` : 'Trasa'} /> : undefined}>
@@ -183,7 +185,7 @@ export function PlanSheet() {
         {tr !== 'ok' && <button type="button" class="link" onClick={go('maps')}>Nahrát jízdní řády</button>}
       </div>}
       {S.planBusy.value && !p && <div class="busy" role="status">Hledám trasu…</div>}
-      {S.planError.value && <div class="empty"><p>{S.planError.value}</p>{missing && <Btn icon="download" onClick={go('maps')}>Offline mapy</Btn>}</div>}
+      {S.planError.value && <div class="empty"><p>{S.planError.value}</p>{missing && (need && S.online.value ? <Btn class="primary" icon="download" disabled={!!S.job.value} onClick={() => void downloadMany(need, 'Mapa pro trasu')}>{S.job.value ? `${S.job.value.label} ${Math.round((S.job.value.fraction ?? 0) * 100)} %` : `Stáhnout mapu pro trasu (${mb(need.reduce((a, e) => a + e.size, 0))})`}</Btn> : <Btn icon="download" onClick={go('maps')}>Offline mapy</Btn>)}</div>}
       {p && <>
         <WxNote bad />
         <div class={`cards ${S.planBusy.value ? 'stale' : ''}`} role="radiogroup" aria-label="Návrhy tras">{S.plans.value.map((q, i) => <PlanCard key={i} p={q} i={i} />)}</div>
@@ -276,10 +278,29 @@ export function LibrarySheet() {
 }
 
 const frame = (at: [number, number], half: number) => { const b = bboxAround(...at, half); fit([[b[0], b[1]], [b[2], b[3]]]); };
-const SIZES: [number, string][] = [[4000, '8 km'], [7500, '15 km'], [12500, '25 km']];
+const SIZES: [number, string][] = [[4000, '8 km'], [7500, '15 km'], [12500, '25 km'], [20000, '40 km']];
 /** Kolem čeho nabídnout stažení, když sem člověk přišel z konkrétního místa. */
 const areaAt = signal<[number, number] | null>(null);
 /** Najde město i bez jediné stažené mapy a posune na něj čtverec. */
+/** Podrobné Česko po dílech: tady, okolí, nebo rovnou všechno. */
+const AROUND: [number, string][] = [[0, 'Tady'], [40000, 'Okolí 40 km'], [1e7, 'Celé Česko']];
+function CzechMaps({ here }: { here: [number, number] }) {
+  const [radius, setRadius] = useState(0);
+  const cell = cellAt(here), size = (es: S.CatalogEntry[]) => es.reduce((a, e) => a + e.size, 0);
+  // Silnice celé země patří ke všemu: bez nich by autem nešlo vyjet z dílu a mapa by při oddálení zmizela.
+  const roads = S.catalog.value.find((e) => e.id === 'cz-silnice' && !S.packs.value.some((p) => p.header.id === e.id));
+  const list = radius === 0 ? (cell ? cellsAround(here, 1).filter((e) => e.id === cell.id) : []) : cellsAround(here, radius);
+  const all = list.length && roads ? [roads, ...list] : list, name = radius === 0 ? `${cell?.name} a okolí` : radius > 1e6 ? 'Celé Česko' : `Okolí: ${cell?.name}`;
+  return <>
+    <h3>Podrobné Česko</h3>
+    <p class="meta">Každá vesnice, ulice, dům i pěšina, hledání a trasy bez internetu.</p>
+    <TownFind pick={(at) => { S.follow.value = 'free'; frame(at, 15000); }} />
+    <Seg label="Kolik stáhnout" value={radius} options={AROUND} set={setRadius} />
+    <div class="row"><Btn class="primary" icon="download" disabled={!!S.job.value || !S.online.value || !all.length} onClick={() => void downloadMany(all, name)}>{!S.online.value ? 'Jsi offline' : all.length ? `Stáhnout ${name} (${mb(size(all))})` : 'Tohle už v telefonu máš'}</Btn></div>
+    {roads && all.length > 0 && <p class="meta">Včetně silnic celého Česka ({mb(roads.size)}), stáhnou se jen jednou.</p>}
+    {radius > 1e6 && all.length > 0 && <p class="meta">Stahuj na Wi-Fi. Když to přerušíš, hotové díly zůstanou a příště se pokračuje.</p>}
+  </>;
+}
 function TownFind({ pick }: { pick: (at: [number, number]) => void }) {
   const [q, setQ] = useState(''), [hits, setHits] = useState<SearchHit[]>([]), [done, setDone] = useState(false);
   useEffect(() => {
@@ -297,7 +318,6 @@ function TownFind({ pick }: { pick: (at: [number, number]) => void }) {
 export function MapsSheet() {
   const [space, setSpace] = useState<{ usage?: number; quota?: number } | null>(null), [group, setGroup] = useState<string | null | undefined>();
   useEffect(() => { void navigator.storage?.estimate?.().then(setSpace); }, [S.packs.value]);
-  useEffect(() => { areaHalf.value ??= 7500; return () => { areaHalf.value = null; areaAt.value = null; }; }, []);
   // Ukázat celý čtverec kolem uživatele; bez polohy kolem středu mapy.
   const located = !!S.gps.value;
   useEffect(() => {
@@ -307,8 +327,12 @@ export function MapsSheet() {
     if (!g && S.view.value.zoom < 9) return;
     S.follow.value = 'free'; frame(at, areaHalf.value ?? 7500);
   }, [located]);
+  const [parts, setParts] = useState(false), [custom, setCustom] = useState(false), mine = S.packs.value.filter((p) => isCell(p.header.id)), home = !!cells.value.length && inCzechia(...(S.view.value, visibleCenter())), square = custom || !home;
+  // Čtverec se ukazuje, jen když se z něj opravdu bude stahovat.
+  useEffect(() => { areaHalf.value = square ? areaHalf.value ?? 7500 : null; }, [square]);
+  useEffect(() => () => { areaHalf.value = null; areaAt.value = null; }, []);
   const have = new Map(S.packs.value.map((p) => [p.header.id, p])), job = S.job.value, here = (S.view.value, visibleCenter());
-  const cat = S.catalog.value, today = new Date().toISOString().slice(0, 10);
+  const cat = S.catalog.value.filter((e) => !isCell(e.id)), today = new Date().toISOString().slice(0, 10);
   const rows = (es: S.CatalogEntry[]) => es.map((e) => {
     const p = have.get(e.id), old = p && p.header.created < e.created;
     return <li key={e.id}><button type="button" disabled={!!job || (!!p && !old)} onClick={() => void downloadPack(e)}><Icon n={p && !old ? 'check' : 'download'} /><span>{e.name}<small>{[mb(e.size), old ? 'novější verze' : p ? 'staženo' : e.detail === 'main' ? 'routování autem přes hranice' : e.detail === 'roads' ? 'silnice pro auto' : ''].filter(Boolean).join(' · ')}</small></span></button></li>;
@@ -322,25 +346,30 @@ export function MapsSheet() {
     <Sheet title="Offline mapy" back={go('menu')} foot={job
       ? <div class="job" role="status"><span>{job.name}: {job.label}{job.fraction !== null && ` ${Math.round(job.fraction * 100)} %`}</span><progress value={job.fraction ?? undefined} max={1} /><small>Nech aplikaci otevřenou.</small></div> : undefined}>
       <h3>V telefonu</h3>
-      {!S.packs.value.length ? <p class="meta">Zatím nic. Stáhni si okolí, nebo připravenou oblast. Pak pojede všechno bez internetu.</p> : <ul class="list">
-        {S.packs.value.map((p) => { const h = p.header, dead = h.valid && h.valid[1] < today; return (
-          <li key={h.id}><button type="button" onClick={() => fit([[h.bbox[0], h.bbox[1]], [h.bbox[2], h.bbox[3]]])}><Icon n={h.kind === 'transit' ? 'bus' : 'map'} /><span>{h.name}<small class={dead ? 'warn' : ''}>{mb(p.size)} · {h.valid ? `${dead ? 'neplatí od' : 'platí do'} ${new Date(h.valid[1]).toLocaleDateString('cs')}` : `data z ${new Date(h.created).toLocaleDateString('cs')}`}</small></span></button>
+      {!S.packs.value.length ? <p class="meta">Zatím nic, mapa se bere z internetu. Stáhni si, co chceš mít i bez signálu.</p> : <ul class="list">
+        {mine.length > 0 && <li><button type="button" aria-expanded={parts} onClick={() => setParts(!parts)}><Icon n="map" /><span>Podrobné Česko<small>{mine.length} z {Math.max(mine.length, cells.value.length)} dílů · {mb(mine.reduce((a, p) => a + p.size, 0))}</small></span></button>
+          <button type="button" class="ghost" aria-label="Smazat podrobné Česko" disabled={!!job} onClick={() => { if (confirm('Smazat všechny podrobné díly Česka z telefonu?')) void removeCells(); }}><Icon n="trash" size={20} /></button></li>}
+        {S.packs.value.filter((p) => parts || !isCell(p.header.id)).map((p) => { const h = p.header, dead = h.valid && h.valid[1] < today; return (
+          <li key={h.id}><button type="button" onClick={() => fit([[h.bbox[0], h.bbox[1]], [h.bbox[2], h.bbox[3]]])}><Icon n={h.kind === 'transit' ? 'bus' : 'map'} /><span>{h.name}<small class={dead ? 'warn' : ''}>{mb(p.size)} · {h.valid ? `${dead ? 'neplatí od' : 'platí do'} ${new Date(h.valid[1]).toLocaleDateString('cs')}` : `data z ${new Date(h.created).toLocaleDateString('cs')}${(h.detail ?? 'full') === 'full' && !h.houses ? ' · starší mapa bez domů, stáhni znovu' : ''}`}</small></span></button>
             <button type="button" class="ghost" aria-label={`Smazat ${h.name}`} disabled={!!job} onClick={() => { if (confirm(`Smazat „${h.name}“ z telefonu?`)) void removePack(h.id); }}><Icon n="trash" size={20} /></button></li>); })}
       </ul>}
       {space?.quota && <p class="meta">Aplikace zabírá {mb(space.usage ?? 0)}, k dispozici má {mb(space.quota - (space.usage ?? 0))}.</p>}
 
-      <h3>Stáhnout okolí</h3>
-      <p class="meta">Kdekoli v Evropě. Napiš město, nebo posuň mapu tak, aby čtverec obsahoval, co potřebuješ. Mapu si telefon vyrobí sám z OpenStreetMap, trvá to jednotky minut.</p>
-      <TownFind pick={(at) => { areaAt.value = at; S.follow.value = 'free'; frame(at, areaHalf.value ?? 7500); }} />
+      {home && <CzechMaps here={here} />}
+      {!home && <h3>Stáhnout okolí</h3>}
+      {home && <button type="button" class="link" aria-expanded={custom} onClick={() => setCustom(!custom)}>Vlastní výřez mapy</button>}
+      {square && <>
+      <p class="meta">Kdekoli v Evropě, včetně domů a pěšin. Napiš město, nebo posuň mapu tak, aby čtverec obsahoval, co potřebuješ. Mapu si telefon vyrobí sám z OpenStreetMap, trvá to jednotky minut, 40 km i déle.</p>
+      {!home && <TownFind pick={(at) => { areaAt.value = at; S.follow.value = 'free'; frame(at, areaHalf.value ?? 7500); }} />}
       <Seg label="Velikost oblasti" value={areaHalf.value ?? 7500} options={SIZES} set={(v) => { areaHalf.value = v; frame(here, v); }} />
       <div class="row"><Btn class="primary" icon="download" disabled={!!job || !S.online.value} onClick={async () => {
         if (!box) return;
         const guess = (await call('describe', { at: here }).catch(() => null))?.label.split(',').pop()?.trim() || '';
         const n = prompt('Jak se má oblast jmenovat?', guess); if (n?.trim()) void buildArea(n.trim(), box);
       }}>{S.online.value ? 'Stáhnout tento čtverec' : 'Jsi offline'}</Btn></div>
-      {covered && <p class="meta">Tohle místo už v telefonu máš.</p>}
+      {covered && <p class="meta">Tohle místo už v telefonu máš.</p>}</>}
 
-      {cat.length > 0 && <><h3>Připravené oblasti</h3>
+      {cat.length > 0 && <><h3>Silnice a MHD</h3>
         {near.length > 0 && <ul class="list">{rows(near)}</ul>}
         {groups.map((g) => <div key={g}><button type="button" class="link" aria-expanded={open === g} onClick={() => setGroup(open === g ? null : g)}>{g} ({cat.filter((e) => e.group === g).length})</button>{open === g && <ul class="list">{rows(cat.filter((e) => e.group === g))}</ul>}</div>)}</>}
       <h3>Ze souboru</h3>
@@ -385,6 +414,7 @@ export function SettingsSheet() {
       <Slider label="Kolo po rovině" value={o.bikeSpeed} min={12} max={32} step={1} show={`${o.bikeSpeed} km/h`} set={(v) => S.setOption({ bikeSpeed: v })} />
       <h3>Navigace</h3>
       <Switch label="Hlasové pokyny" hint={hasCzechVoice() ? 'česky, bez internetu' : 'v telefonu chybí český hlas, přidáš ho v nastavení systému'} on={s.voice} set={(v) => { S.set({ voice: v }); if (v) speak('Hlas zapnut.'); }} />
+      <Switch label="Mapa z internetu" hint="nestažená místa se načtou online (OpenFreeMap); vypni, když šetříš data" on={s.webMap} set={(v) => S.set({ webMap: v })} />
       <Switch label="Automaticky ztmavit" hint="po 30 s navigace zůstane jen pokyn na černé, výrazně šetří baterii" on={s.autoDim} set={(v) => S.set({ autoDim: v })} />
       <Switch label="Hlídat počasí na trase" hint="jen s internetem; odesílá se přibližné místo trasy (na 5 km)" on={s.weather} set={(v) => S.set({ weather: v })} />
       <h3>Poloha</h3>

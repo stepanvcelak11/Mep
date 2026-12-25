@@ -3,6 +3,7 @@ import { askSensors, startGps } from '../app/gps';
 import { setStop } from '../app/planner';
 import * as S from '../app/state';
 import { createMap, getMap } from '../map/mapview';
+import { mapped } from '../app/packs';
 import { updateReady } from '../app/update';
 import { Icon, Btn } from './bits';
 import { NavHud, RecBar } from './hud';
@@ -37,7 +38,7 @@ export function App() {
       {!S.dim.value && <RecBar />}
       {n ? <NavHud /> : Panel ? <Panel /> : (
         <div class="dock">
-          {noMap && panel === 'none' && <div class="welcome"><div><strong>Nejdřív stáhni mapu</strong><span>Potom pojede hledání i navigace bez internetu.</span></div><Btn class="primary" onClick={() => { startGps(); S.follow.value = 'center'; S.panel.value = 'maps'; }}>Vybrat oblast</Btn></div>}
+          {noMap && panel === 'none' && <div class="welcome"><div><strong>{S.online.value && S.settings.value.webMap ? 'Mapa teď jede z internetu' : 'Nejdřív stáhni mapu'}</strong><span>Stáhni si ji, ať funguje i navigace, hledání ulic a místa bez signálu.</span></div><Btn class="primary" onClick={() => { startGps(); S.follow.value = 'center'; S.panel.value = 'maps'; }}>Vybrat oblast</Btn></div>}
           <NextTrip />
           <div class="ask">
             <button type="button" class="field" onClick={() => { S.searchFor.value = -1; S.panel.value = 'search'; }}><Icon n="search" />Kam to bude?</button>
@@ -49,6 +50,7 @@ export function App() {
       )}
       {S.job.value && panel !== 'maps' && !n && <button type="button" class="jobchip" onClick={() => { S.panel.value = 'maps'; }}>{S.job.value.name}: {S.job.value.label}{S.job.value.fraction !== null && ` ${Math.round(S.job.value.fraction * 100)} %`}</button>}
       {updateReady.value && !n && !S.rec.value && <button type="button" class="jobchip" onClick={() => updateReady.value?.()}>Je tu nová verze. Klepnutím načteš.</button>}
+      {!noMap && !n && panel === 'none' && !S.job.value && !S.rec.value && S.online.value && S.settings.value.webMap && S.packsLoaded.value && S.view.value.zoom > 12.5 && !mapped(S.view.value.center) && <button type="button" class="jobchip" onClick={() => { S.panel.value = 'maps'; }}>Tady je mapa z internetu. <u>Stáhnout offline</u></button>}
       {S.toast.value && <div class="toast" role="status">{S.toast.value}</div>}
     </>
   );

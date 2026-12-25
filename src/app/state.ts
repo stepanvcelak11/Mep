@@ -16,10 +16,12 @@ export interface Look { accent: string; corners: 'round' | 'soft' | 'sharp'; tin
 export interface Puck { shape: 'dot' | 'arrow' | 'drop' | 'ring' | 'car' | 'diamond' | 'star' | 'heart' | 'emoji' | 'photo'; color: string; edge: string; size: number; pulse: boolean; emoji: string; photo: string }
 export interface Settings {
   mode: Mode; theme: 'auto' | ThemeName; overrides: LayerOverrides; options: RouteOptions;
+  /** Načítat nestažené části mapy z internetu. */
+  webMap: boolean;
   voice: boolean; autoDim: boolean; withTransit: boolean; loopKm: number;
   look: Look; puck: Puck; precise: boolean; weather: boolean; goals: Partial<Record<Mode | 'all', number>>;
 }
-export const DEFAULTS: Settings = { mode: 'foot', theme: 'auto', overrides: {}, options: DEFAULT_OPTIONS, voice: true, autoDim: false, withTransit: true, loopKm: 5,
+export const DEFAULTS: Settings = { mode: 'foot', theme: 'auto', overrides: {}, options: DEFAULT_OPTIONS, webMap: true, voice: true, autoDim: false, withTransit: true, loopKm: 5,
   look: { accent: 'mode', corners: 'round', tint: false, big: false }, puck: { shape: 'dot', color: '#1a73d9', edge: '#ffffff', size: 1, pulse: false, emoji: '🙂', photo: '' }, precise: true, weather: true, goals: {} };
 function load(): Settings {
   try { const s = JSON.parse(localStorage.getItem('mep') ?? '{}') as Partial<Settings>; return { ...DEFAULTS, ...s, options: { ...DEFAULT_OPTIONS, ...s.options }, look: { ...DEFAULTS.look, ...s.look }, puck: { ...DEFAULTS.puck, ...s.puck } }; } catch { return DEFAULTS; }
