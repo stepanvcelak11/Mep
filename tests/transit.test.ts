@@ -1,4 +1,4 @@
-import { stopsLeft } from '../src/core/plan';
+import { nextRide, type Plan, stopsLeft } from '../src/core/plan';
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { DAY, decodeTimetable, encodeTimetable } from '../src/core/transit/format';
@@ -64,5 +64,18 @@ describe('počítání zastávek za jízdy', () => {
   it('odečítá, jakmile vůz zastávku přejede', () => {
     const r = { dist: [0, 100, 600, 1100, 1600] }, m = { turn: 'alight', at: 1600, index: 4, text: '', street: 'Cíl', stops: 3 } as const;
     expect([100, 590, 640, 1100, 1140, 1590].map((a) => stopsLeft(r, m, a))).toEqual([3, 3, 2, 2, 1, 1]);
+  });
+});
+
+describe('stihnu to?', () => {
+  const p = { rides: [[280, 5000], [5100, 8000]], transit: { segments: [{ type: 'walk' }, { type: 'ride', leg: { dep: 1000 } }, { type: 'walk' }, { type: 'ride', leg: { dep: 2000 } }] } } as unknown as Plan;
+  it('počítá čas na zastávku', () => {
+    expect(nextRide(p, 0, 700)!.slack).toBeCloseTo(300 - 255 / 1.4);
+    expect(nextRide(p, 0, 950)!.slack).toBeLessThan(0);
+    expect(nextRide(p, 280, 1100)).toMatchObject({ wait: -100, slack: -100 }); // stojí na zastávce, řád už minul
+  });
+  it('za jízdy nic, po výstupu další spoj, na konci nic', () => {
+    expect(nextRide(p, 2000, 1500)).toBeNull(); expect(nextRide(p, 5010, 1500)!.leg.dep).toBe(2000); expect(nextRide(p, 7990, 2500)).toBeNull();
+    expect(nextRide({} as Plan, 0, 0)).toBeNull();
   });
 });

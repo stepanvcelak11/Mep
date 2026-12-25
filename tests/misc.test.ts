@@ -104,6 +104,11 @@ describe('přehled měst v aplikaci', () => {
     const ix = decodePlaces(encodePlaces(rows));
     for (const r of rows) { const h = ix.find(r.name, null)[0]; expect([h.name, h.kind]).toEqual([r.name, r.kind]); expect(distance(h.lon, h.lat, r.lon, r.lat)).toBeLessThan(80); }
   });
+  it('zahraniční město najde i pod místním jménem', () => {
+    const ix = decodePlaces(encodePlaces([{ kind: 'city', name: 'Vídeň', lon: 16.37, lat: 48.21, local: 'Wien' }, { kind: 'town', name: 'Wieniawa', lon: 20.8, lat: 51.4 }]));
+    expect(ix.find('wien', null)[0]).toMatchObject({ name: 'Vídeň', context: 'Wien' });
+    expect(ix.find('viden', null)[0]).toMatchObject({ name: 'Vídeň', context: '' });
+  });
   it('najde bez diakritiky česká i evropská města', () => {
     const ix = decodePlaces(readFileSync(new URL('../src/core/places.txt', import.meta.url), 'utf8'));
     const at = (q: string) => { const h = ix.find(q, [16.6, 49.2])[0]; return [h?.name, Math.round(h?.lon), Math.round(h?.lat)]; };

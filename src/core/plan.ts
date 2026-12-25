@@ -54,6 +54,16 @@ export function combine(journey: Journey, segments: Segment[], day: number): Pla
   };
 }
 
+/** Spoj, na který se teprve jde nebo čeká; `slack` = kolik sekund zbude na zastávce (záporné = podle řádu ho nestihneš). */
+export function nextRide(p: Plan, along: number, now: number): { leg: RideLeg; wait: number; slack: number } | null {
+  if (!p.transit || !p.rides) return null;
+  const legs = p.transit.segments.flatMap((s) => (s.type === 'ride' ? [s.leg] : []));
+  const i = p.rides.findIndex(([, b]) => along < b - 30);
+  if (i < 0 || !legs[i] || along > p.rides[i][0] + 60) return null; // už se jede, nebo zbývá jen dojít
+  const wait = legs[i].dep - now;
+  return { leg: legs[i], wait, slack: wait - Math.max(0, p.rides[i][0] - along - 25) / 1.4 };
+}
+
 /** Kolik zastávek zbývá do výstupu; 1 = vystupuje se na příští. Zastávka je za námi, jakmile ji vůz o kousek přejede. */
 export function stopsLeft(r: Pick<Route, 'dist'>, m: Maneuver, along: number): number {
   let n = 0;

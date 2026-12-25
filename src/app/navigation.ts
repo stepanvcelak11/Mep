@@ -1,5 +1,5 @@
 import { bearing, type LonLat } from '../core/geo';
-import { type Plan, stopsLeft } from '../core/plan';
+import { nextRide, type Plan, stopsLeft } from '../core/plan';
 import { type Maneuver, THEN } from '../core/routing/maneuvers';
 import { matchRoute, timeAt } from '../core/tracker';
 import { call } from './engine';
@@ -61,6 +61,10 @@ function update(f: Fix) {
   if (next?.stops) { if (riding && toNext > 60 && stopsLeft(route, next, along) === 1 && !announced.has(`${next.index}p`)) { announced.add(`${next.index}p`); announced.add(`${next.at.toFixed(0)}e`); speak(`Příští zastávka ${next.street}. Tam vystupte.`, !fresh()); navigator.vibrate?.([200, 100, 200]); } else if (toNext > 60) return; }
   if (next) announce(next, toNext, f.speed ?? 1.4, along - (route.maneuvers[idx - 1]?.at ?? 0) + toNext, route.maneuvers[idx + 1]);
 }
+/** Čeká-li cestou další spoj: který, za jak dlouho jede a jestli se stihne. */
+export const upcoming = (p: Plan, along: number) => (p.transit ? nextRide(p, along, (Date.now() - localMidnight(p.transit.day)) / 1000) : null);
+/** Spoj ujel nebo se nestihne: najít další odsud. */
+export function findNext() { if (gps.value) { lastReroute = 0; void reroute(gps.value); } else say('Čekám na polohu z GPS.'); }
 const localMidnight = (day: number) => { const d = new Date(day); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).getTime(); };
 
 /** `gapBefore` = jak dlouhý kus vede k pokynu od předchozího. */

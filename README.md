@@ -62,7 +62,7 @@ S internetem stáhne předpověď a porovná ji s tím, kde na trase v kterou ch
 - **Výpadky GPS:** když telefon v kapse přestane posílat polohu, zůstane v záznamu rovná čára. Po uložení ji jedním klepnutím doplníš cestou ze stažené mapy, původní záznam jde kdykoli vrátit.
 - **Trasy na příště:** naplánovanou trasu uložíš hvězdičkou. Později ji upravíš, vybereš den a čas, uvidíš předpověď na ten den a připomínku si přidáš do kalendáře telefonu. Den předem se trasa ukáže na úvodní obrazovce.
 - **Bez mapy a s překlepy:** města Evropy a obce Česka najdeš i bez stažené mapy a rovnou si stáhneš jejich okolí. Hledání odpustí jedno až dvě špatná písmena.
-- **V MHD:** navigace odpočítává zastávky a před výstupem řekne „Příští zastávka… Tam vystupte.“
+- **V MHD:** navigace odpočítává zastávky a před výstupem řekne „Příští zastávka… Tam vystupte.“ Cestou na zastávku ukazuje, za kolik minut to jede, a když ti spoj ujede, najde další.
 - **Trasy odjinud:** Menu → **Nahrát soubor** vezme GPX, KML, KMZ, TCX i GeoJSON.
 - **Co je poblízku:** v hledání klepni na Voda, WC, Jídlo, Obchod, Lékárna, Zastávka a další. Ukáže nejbližší místa ve stažených podrobných mapách. Jídlo, obchody a bankomaty mají až mapy stažené po 25. 12. 2026.
 - **Odkaz z jiné mapy:** zkopírovanou adresu z Mapy.com, Google, Apple nebo OSM vlož do hledání. Funguje i offline, kromě zkrácených odkazů.

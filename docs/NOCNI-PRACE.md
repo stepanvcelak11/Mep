@@ -24,8 +24,10 @@
 - 25. 12. První spuštění: města Evropy a obce Česka přibalené v aplikaci (27 664 míst, asi 240 kB), výběr oblasti podle názvu, odpuštění překlepů
 - 25. 12. Import KML, KMZ a TCX, druh pohybu ze souboru, importovaná trasa se rovnou otevře
 - 25. 12. MHD za jízdy: odpočet zastávek, hlášení příští zastávky, oprava přeskoku na navazující spoj ve stejné ulici
+- 25. 12. MHD: odpočet do odjezdu, upozornění na nestíhaný nebo ujetý spoj a hledání dalšího
+- 25. 12. Zahraniční města i pod místním jménem (platí v mapách postavených po této změně)
 
 ## Na řadě
-1. Zahraniční města i pod místním jménem (Wien, Firenze), ne jen česky
-2. Navigace: co když uživateli ujede spoj (nabídnout další)
-3. Přehled uložených tras na mapě při větším počtu
+1. Místní jména doplnit i do přehledu měst v aplikaci (`npm run places` z nově postavených map)
+2. Přehled uložených tras na mapě při větším počtu
+3. Vyzkoušet na skutečném iPhonu a Androidu

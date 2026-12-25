@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
 import { stopsLeft, vehicleName } from '../core/plan';
-import { hm, hmin, km, near, pace, stopwatch } from '../app/format';
+import { dayTime, hm, hmin, km, near, pace, stopwatch } from '../app/format';
 import { routeFromCoords } from '../core/plan';
 import { call } from '../app/engine';
-import { offText, startNav, stopNav } from '../app/navigation';
+import { findNext, offText, startNav, stopNav, upcoming } from '../app/navigation';
 import { pauseRec, stopRec } from '../app/recorder';
 import * as S from '../app/state';
 import { Btn, Icon, TurnIcon } from './bits';
@@ -26,8 +26,10 @@ export function NavHud() {
   const over = car && n.limit > 0 && kmh > n.limit + 3;
   const ride = n.plan.transit && n.next?.turn === 'alight' ? n.plan.transit.segments.find((x) => x.type === 'ride' && n.next!.text.includes(x.leg.stops[x.leg.stops.length - 1].name)) : null;
   const left = n.next?.stops && n.toNext > 60 ? stopsLeft(n.plan.route, n.next, n.along) : 0;
+  const soon = upcoming(n.plan, n.along);
   const top = n.arrived ? <><TurnIcon t="arrive" /><div><strong>Jste v cíli</strong><span>{n.name}</span></div></>
     : n.offRoute || n.off > 45 && n.along > 0 && !ride ? <>{n.toward !== null && !n.rerouting ? <span class="turn" style={{ transform: `rotate(${n.toward - (f?.heading ?? S.view.value.bearing)}deg)` }}><Icon n="arrow" size={48} /></span> : <Icon n="refresh" size={44} />}<div><strong>{offText(n.off)}</strong><span>{n.rerouting ? 'Počítám novou trasu…' : n.toward !== null ? `Trasa je na ${side(n.toward)}` : 'Vrať se na čáru'}</span></div></>
+      : soon && left ? <><TurnIcon t="board" /><div><strong>Linka {soon.leg.line}</strong><span>směr {soon.leg.head}</span><small>{soon.leg.stops[0].name}</small></div></>
       : n.next && <><TurnIcon t={n.next.turn} /><div><strong>{left ? (left === 1 ? 'Příští zastávka' : `${left} ${left < 5 ? 'zastávky' : 'zastávek'}`) : near(n.toNext)}</strong><span>{n.next.turn === 'arrive' ? 'Cíl' : [n.next.exit && `${n.next.exit}. výjezd`, n.next.street].filter(Boolean).join(' · ') || n.next.text}</span>{!left && n.after && n.after.turn !== 'arrive' && n.after.at - n.next.at < (car ? 250 : 60) && <small>pak {n.after.text[0].toLowerCase() + n.after.text.slice(1)}</small>}</div></>;
   if (S.dim.value) {
     return (
@@ -40,8 +42,11 @@ export function NavHud() {
   return (
     <>
       <div class={`cue ${n.offRoute ? 'alert' : ''}`} role="status">{top}</div>
-      {!ride && <WxChip />}
-      {ride?.type === 'ride' && <div class="chip">{vehicleName(ride.leg.vehicle)} {ride.leg.line} → {ride.leg.head}</div>}
+      {!ride && !soon && <WxChip />}
+      {soon && !n.arrived && !n.offRoute && (soon.slack < -45
+        ? <button type="button" class="chip late" disabled={n.rerouting} onClick={findNext}>{n.rerouting ? 'Hledám další spoj…' : <>{soon.wait < 0 ? `Odjezd ${soon.leg.line} byl v ${dayTime(soon.leg.dep)}` : `${vehicleName(soon.leg.vehicle)} ${soon.leg.line}: nejspíš nestihneš`}. <u>Najít další</u></>}</button>
+        : <div class="chip">{vehicleName(soon.leg.vehicle)} {soon.leg.line} {soon.wait < 45 ? 'jede teď' : soon.wait < 3600 ? `jede za ${Math.round(soon.wait / 60)} min` : `jede v ${dayTime(soon.leg.dep)}`}</div>)}
+      {ride?.type === 'ride' && !soon && <div class="chip">{vehicleName(ride.leg.vehicle)} {ride.leg.line} → {ride.leg.head}</div>}
       <div class="dash">
         <div class="nums">
           <div><b>{hm(n.eta)}</b><small>příjezd</small></div>

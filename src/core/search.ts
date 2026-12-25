@@ -9,6 +9,8 @@ export interface SearchHit { name: string; kind: string; context: string; lon: n
 interface IndexData {
   k: string[]; n: string[]; c: number[]; x: number[]; y: number[]; cities: string[];
   a: Record<number, { h: string[]; x: number[]; y: number[] }>;
+  /** Místní jméno, když se liší od českého (Vídeň → Wien). */
+  o?: Record<number, string>;
 }
 
 export const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -16,8 +18,9 @@ export const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g
 const PLACE_REACH: Record<string, number> = { city: 9000, town: 4000, village: 2000, suburb: 2500, hamlet: 900 };
 
 export function buildSearch(osm: OsmData, roads: RoadWay[], roadsOnly: boolean): Uint8Array {
-  const d: IndexData = { k: [], n: [], c: [], x: [], y: [], cities: [''], a: {} };
+  const d: IndexData = { k: [], n: [], c: [], x: [], y: [], cities: [''], a: {}, o: {} };
   const places = osm.nodes.filter((n) => n.tags.place && n.tags.name);
+  const local = new Map(places.map((p) => [p.id, p.tags.name]));
   for (const p of places) p.tags = { ...p.tags, name: displayName(p.tags) };
   const anchors = places.filter((n) => PLACE_REACH[n.tags.place]);
   const cityIdx = new Map([['', 0]]);
@@ -47,7 +50,10 @@ export function buildSearch(osm: OsmData, roads: RoadWay[], roadsOnly: boolean):
   };
   const add = (k: string, n: string, c: string, x: number, y: number) => { d.k.push(k); d.n.push(n); d.c.push(city(c)); d.x.push(Math.round(x * 1e5)); d.y.push(Math.round(y * 1e5)); return d.k.length - 1; };
 
-  for (const p of places) add(p.tags.place, p.tags.name, ['suburb', 'quarter', 'neighbourhood', 'locality'].includes(p.tags.place) ? nearest(p.lon, p.lat, p.tags.name) : '', p.lon, p.lat);
+  for (const p of places) {
+    const i = add(p.tags.place, p.tags.name, ['suburb', 'quarter', 'neighbourhood', 'locality'].includes(p.tags.place) ? nearest(p.lon, p.lat, p.tags.name) : '', p.lon, p.lat), o = local.get(p.id)!;
+    if (/\p{Script=Latin}/u.test(o) && fold(o) !== fold(p.tags.name) && PLACE_REACH[p.tags.place]) d.o![i] = o;
+  }
 
   const streets = new Map<string, number>();
   for (const { way, info } of roads) {
@@ -126,10 +132,12 @@ export function editDistance(a: string, b: string, max: number): number {
 export class SearchIndex {
   private folded: string[];
   private cityFolded: string[];
+  private other: Map<number, string>;
   private labels: Record<string, string>;
   constructor(private d: IndexData) {
     this.folded = d.n.map((n, i) => fold(n || KIND_LABEL[d.k[i]] || ''));
     this.cityFolded = d.cities.map(fold);
+    this.other = new Map(Object.entries(d.o ?? {}).map(([i, n]) => [+i, fold(n)]));
     this.labels = Object.fromEntries(Object.entries(KIND_LABEL).filter(([k]) => POI.has(k)).map(([k, v]) => [k, ` ${fold(v)}`]));
   }
   static decode(buf: Uint8Array) { return new SearchIndex(JSON.parse(new TextDecoder().decode(buf)) as IndexData); }
@@ -143,7 +151,9 @@ export class SearchIndex {
     const words = num ? tokens.filter((t) => t !== num) : tokens;
     const found: { i: number; s: number }[] = [];
     for (let i = 0; i < this.folded.length; i++) {
-      const f = this.folded[i];
+      let f = this.folded[i];
+      const o = this.other.get(i);
+      if (o && words.every((t) => o.includes(t)) && !words.every((t) => f.includes(t))) f = o;
       let s = 0, ok = true;
       for (const t of words) {
         const at = f.indexOf(t);
@@ -166,7 +176,7 @@ export class SearchIndex {
       const a = num ? d.a[i] : undefined;
       const j = a ? hasHouse(a.h, num) : -1;
       if (a && j >= 0) out.push({ name: `${d.n[i]} ${a.h[j]}`, kind: 'address', context, lon: lon + a.x[j] / 1e5, lat: lat + a.y[j] / 1e5 });
-      else out.push({ name: d.n[i] || KIND_LABEL[d.k[i]], kind: d.k[i], context, lon, lat });
+      else out.push({ name: d.n[i] || KIND_LABEL[d.k[i]], kind: d.k[i], context: this.other.has(i) && words.some((t) => !this.folded[i].includes(t)) ? d.o![i] : context, lon, lat });
       if (out.length >= limit) break;
     }
     if (near) for (const h of out) h.dist = distance(near[0], near[1], h.lon, h.lat);
