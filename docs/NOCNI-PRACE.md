@@ -19,8 +19,10 @@
 - 25. 12. Aplikace se nasazuje za pár minut, mapy se staví zvlášť
 - 25. 12. Projeté celé cesty Brnem autem, na kole i pěšky: hlas skloňuje ulice, spojí dvě odbočky těsně za sebou, v centru pěšky nemluví zbytečně, přepočet po sejití z trasy funguje
 - 25. 12. Dálkové trasy autem začínají a končí podle podrobné mapy (dřív i stovky metrů od domu), MHD nenabízí spojení, která jsou ve všem horší. Ověřeno Brno → Praha, Brno → Paříž a noční MHD v Praze
+- 25. 12. Stopař: doplnění výpadků GPS podle mapy (s možností vrátit), po uložení se mapa přiblíží na trasu
+- 25. 12. Rychlost s 5× zpomaleným hlavním vláknem na mapě Prahy: mapa za 2,2 s, zásek nejvýš 0,2 s, bez úprav
 
 ## Na řadě
 1. První spuštění bez povolené polohy: hledání připravené oblasti podle názvu města
-2. Hlavní obrazovka v Praze a velkých městech: rychlost posunu mapy na slabším telefonu
-3. Projít Stopaře a statistiky po dlouhé cestě s výpadky GPS
+2. Projít import cizích GPX (Garmin, Strava, Mapy) a chybové hlášky
+3. Navigace MHD: upozornění na výstup a přestup při skutečném průjezdu

@@ -79,7 +79,7 @@ export function RecBar() {
   return (
     <div class={`recbar ${r.paused ? 'paused' : ''}`}>
       <button type="button" class="recmain" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <i /><b>{km(r.length)}</b><span>{stopwatch((now - r.started) / 1000)}</span><span>{S.mode.value === 'foot' || S.mode.value === 'run' ? `${pace(r.length > 50 ? r.moving / (r.length / 1000) : Infinity)} /km` : `↗ ${Math.round(r.up)} m`}</span>
+        <i /><b>{km(r.length)}</b><span>{stopwatch(Math.max(0, now - r.started) / 1000)}</span><span>{S.mode.value === 'foot' || S.mode.value === 'run' ? `${pace(r.length > 50 ? r.moving / (r.length / 1000) : Infinity)} /km` : `↗ ${Math.round(r.up)} m`}</span>
       </button>
       {open && <dl class="tiles">
         <div><dt>V pohybu</dt><dd>{stopwatch(r.moving)}</dd></div><div><dt>Průměr</dt><dd>{r.moving > 10 ? ((r.length / r.moving) * 3.6).toFixed(1).replace('.', ',') : '–'} km/h</dd></div><div><dt>Nastoupáno</dt><dd>{Math.round(r.up)} m</dd></div>

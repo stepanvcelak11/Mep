@@ -1,4 +1,5 @@
 import { climb, distance } from '../core/geo';
+import { isGap } from '../core/gaps';
 import { splitAt } from '../core/stats';
 import { call } from './engine';
 import { dbAll, dbDel, dbPut, uid } from './db';
@@ -32,7 +33,8 @@ onFix((f: Fix) => {
   let up = r.up;
   if (f.ele !== null) { ref ??= f.ele; if (f.ele - ref > 4) { up += f.ele - ref; ref = f.ele; } else if (f.ele < ref - 4) ref = f.ele; }
   r.points.push({ c: [f.lon, f.lat, f.ele], t: f.time });
-  rec.value = { ...r, length: r.length + d, up, moving: r.moving + (dt < 30 ? dt : 0) };
+  rec.value = { ...r, length: r.length + d, up, moving: r.moving + (dt < 30 ? dt : Math.min(dt, d / 1.2)) };
+  if (isGap(dt, d)) say(`Telefon ${Math.round(dt / 60)} min neposílal polohu. Chybějící úsek půjde po uložení doplnit podle mapy.`);
   if (++unsaved >= 8) persist();
 });
 document.addEventListener('visibilitychange', persist);

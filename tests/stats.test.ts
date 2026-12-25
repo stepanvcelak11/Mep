@@ -1,3 +1,4 @@
+import { fillGaps, findGaps } from '../src/core/gaps';
 import { describe, expect, it } from 'vitest';
 import { parseGpx, writeGpx } from '../src/core/gpx';
 import { calendarEvent, segmentStarts, splitAt, summarize, trackStats } from '../src/core/stats';
@@ -60,4 +61,23 @@ it('pauza s přejezdem jinam nepřidá kilometry a přežije GPX', () => {
   expect(segmentStarts(splitAt(c, starts))).toEqual(starts);
   const g = parseGpx(writeGpx({ name: 'x', coords: c, times: t, starts })).tracks[0];
   expect(g.starts).toEqual(starts); expect(g.coords).toHaveLength(c.length);
+});
+
+describe('výpadky GPS', () => {
+  type C = [number, number, number | null];
+  const a: C = [16.6, 49.2, 200], b: C = [16.601, 49.2, 200], c: C = [16.606, 49.2, 210], d: C = [16.607, 49.2, 210];
+  const segs = [[a, b, c, d]], times = [0, 60000, 660000, 720000];
+  const way = (len: number) => ({ coords: [[16.601, 49.2, 200], [16.603, 49.201, 230], [16.606, 49.2, 210]] as [number, number, number][], time: [0, 100, 200], length: len, hasElevation: true });
+  it('najde dlouhou mezeru, pauzu ne', () => {
+    expect(findGaps(segs, times).map((g) => g.time)).toEqual([600]);
+    expect(findGaps([[a, b], [c, d]], times)).toEqual([]);
+  });
+  it('doplní uvěřitelnou cestu a rozpočítá čas', async () => {
+    const r = await fillGaps(segs, times, 'foot', async () => way(430));
+    expect(r.filled).toBe(1); expect(r.coords[0]).toHaveLength(5); expect(r.times).toEqual([0, 60000, 360000, 660000, 720000]);
+    expect(r.length).toBeGreaterThan(520); expect(r.up).toBe(30);
+  });
+  it('nesmyslnou zajížďku ani chybějící cestu nedoplní', async () => {
+    for (const w of [way(5000), null]) { const r = await fillGaps(segs, times, 'foot', async () => w); expect([r.filled, r.left]).toEqual([0, 1]); expect(r.coords).toEqual(segs); expect(r.times).toEqual(times); }
+  });
 });

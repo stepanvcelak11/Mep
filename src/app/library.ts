@@ -1,5 +1,6 @@
 import type { FeatureCollection, Position } from 'geojson';
 import { climb, cumulative } from '../core/geo';
+import { fillGaps } from '../core/gaps';
 import { segmentStarts, splitAt, trackDistance } from '../core/stats';
 import { parseGpx, writeGpx } from '../core/gpx';
 import type { Plan } from '../core/plan';
@@ -24,6 +25,14 @@ export async function patchItem(id: string, p: Partial<Item>) {
   items.value = items.value.map((i) => (i.id === id ? { ...i, ...p } : i));
   await dbPut('items', items.value.find((i) => i.id === id)!);
 }
+/** Doplní místa, kde telefon neposílal polohu. Původní záznam zůstane uložený. */
+export async function repairTrack(i: Item) {
+  const r = await fillGaps(i.coords, i.times!, i.mode, async (a, b) => (await call('route', { points: [[a[0], a[1]], [b[0], b[1]]], mode: i.mode, options: settings.value.options, alternatives: 0 }).catch(() => []))[0]?.route ?? null);
+  if (!r.filled) { say('Podle stažené mapy se výpadek doplnit nedá.'); return; }
+  await patchItem(i.id, { coords: r.coords, times: r.times, length: r.length, up: r.up ?? i.up, orig: i.orig ?? { coords: i.coords, times: i.times, length: i.length, up: i.up } });
+  say(r.left ? `Doplněno ${r.filled} z ${r.filled + r.left}, zbytek mapa nezná` : 'Doplněno podle mapy');
+}
+export const unrepairTrack = (i: Item) => patchItem(i.id, { ...i.orig, orig: undefined });
 export async function removeItem(id: string) { await dbDel('items', id); items.value = items.value.filter((i) => i.id !== id); }
 export async function savePoint(p: Omit<SavedPoint, 'id'>) { const s = { ...p, id: uid() }; await dbPut('points', s); points.value = [...points.value, s]; return s; }
 /** Domov a práce jsou vždy jen jedny; nové místo nahradí staré. */

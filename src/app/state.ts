@@ -87,7 +87,7 @@ export interface RecPoint { c: [number, number, number | null]; t: number; cut?:
 export interface Recording { id: string; started: number; points: RecPoint[]; length: number; up: number; paused: boolean; moving: number }
 export const rec = signal<Recording | null>(null);
 
-export interface Item { id: string; kind: 'track' | 'route' | 'overlay'; name: string; created: number; visible: boolean; color: string; mode: Mode; coords: [number, number, number | null][][]; times?: number[]; plannedAt?: number; via?: Place[]; length: number; up: number; duration?: number; geojson?: GeoJSON.FeatureCollection }
+export interface Item { id: string; kind: 'track' | 'route' | 'overlay'; name: string; created: number; visible: boolean; color: string; mode: Mode; coords: [number, number, number | null][][]; times?: number[]; /** záznam před doplněním výpadků */ orig?: Pick<Item, 'coords' | 'times' | 'length' | 'up'>; plannedAt?: number; via?: Place[]; length: number; up: number; duration?: number; geojson?: GeoJSON.FeatureCollection }
 export interface SavedPoint { id: string; name: string; lon: number; lat: number; role?: 'home' | 'work' }
 export const items = signal<Item[]>([]);
 /** Položka otevřená v detailu. */

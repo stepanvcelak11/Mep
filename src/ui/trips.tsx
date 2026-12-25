@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
+import { findGaps } from '../core/gaps';
 import type { Plan } from '../core/plan';
 import type { Mode } from '../core/routing/graph';
 import { calendarEvent, type Period, segmentStarts, summarize, trackDistance, trackStats } from '../core/stats';
 import { hm, km, mins, MODE, pace, stopwatch } from '../app/format';
-import { exportItem, itemToPlan, patchItem, removeItem, share } from '../app/library';
+import { exportItem, itemToPlan, patchItem, removeItem, repairTrack, share, unrepairTrack } from '../app/library';
 import { startNav } from '../app/navigation';
 import * as S from '../app/state';
 import { duskOn } from '../core/tracker';
@@ -20,7 +21,7 @@ export const whenText = (ms: number, now = Date.now()) => {
   const d = new Date(ms), days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(new Date(now).setHours(0, 0, 0, 0)).getTime()) / 86400000);
   return `${days === 0 ? 'dnes' : days === 1 ? 'zítra' : days === -1 ? 'včera' : d.toLocaleDateString('cs', { weekday: 'short', day: 'numeric', month: 'numeric' })} ${hm(ms)}`;
 };
-export const openItem = (id: string) => { S.itemId.value = id; S.panel.value = 'item'; const i = S.items.value.find((x) => x.id === id); if (i) fit(i.coords.flat() as never); };
+export const openItem = (id: string) => { S.itemId.value = id; S.panel.value = 'item'; };
 
 const Tiles = ({ list }: { list: [string, string][] }) => <dl class="tiles">{list.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
 
@@ -55,10 +56,12 @@ export function DuskNote({ route, at }: { route: Route; at: number }) {
 
 export function ItemSheet() {
   const i = S.items.value.find((x) => x.id === S.itemId.value), [p, setP] = useState<Plan | null>(null);
-  useEffect(() => { setP(null); if (i && i.kind !== 'overlay') void itemToPlan(i).then(setP, () => {}); }, [i?.id]);
+  useEffect(() => { if (i) fit(i.coords.flat() as never); }, [i?.id]);
+  useEffect(() => { setP(null); if (i && i.kind !== 'overlay') void itemToPlan(i).then(setP, () => {}); }, [i?.id, i?.coords]);
   const planned = i?.plannedAt ?? null;
   useEffect(() => { trip.value = p && planned ? { plan: p, at: planned } : null; return () => { trip.value = null; }; }, [p, planned]);
-  const st = useMemo(() => (i?.times ? trackStats(i.coords.flat(), i.times, { foot: 1000, run: 1000, bike: 5000, car: 10000 }[i.mode], segmentStarts(i.coords)) : null), [i?.id, i?.mode]);
+  const st = useMemo(() => (i?.times ? trackStats(i.coords.flat(), i.times, { foot: 1000, run: 1000, bike: 5000, car: 10000 }[i.mode], segmentStarts(i.coords)) : null), [i?.id, i?.mode, i?.coords]);
+  const gaps = useMemo(() => (i?.times ? findGaps(i.coords, i.times) : []), [i?.coords]), [busy, setBusy] = useState(false);
   if (!i) return null;
   const back = () => { S.panel.value = 'library'; }, flat = i.coords.flat(), track = i.kind === 'track';
   const local = (ms: number) => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16);
@@ -74,6 +77,10 @@ export function ItemSheet() {
       <p class="meta">{MODE[i.mode].name}{track ? ` · ${new Date(i.created).toLocaleDateString('cs', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} ${hm(i.times?.[0] ?? i.created)}` : ''}</p>
       {st ? <Tiles list={[['Vzdálenost', km(st.length)], ['Čas v pohybu', stopwatch(st.moving)], [i.mode === 'run' ? 'Průměrné tempo' : 'Průměr', rate(st.avg, i.mode)], [i.mode === 'run' ? 'Nejvyšší tempo' : 'Nejvíc', rate(st.max, i.mode)], ['Nastoupáno', `${Math.round(i.up)} m`], ['Zastávky', st.paused < 60 ? 'žádné' : mins(st.paused)]]} />
         : <Tiles list={[['Vzdálenost', km(i.length)], ...(p || i.duration ? [['Zabere', mins(p?.route.duration ?? i.duration!)] as [string, string]] : []), ...(i.up ? [['Stoupání', `${i.up} m`] as [string, string]] : [])]} />}
+
+      {gaps.length > 0 && <div class="note"><p>{gaps.length === 1 ? 'Jednou telefon' : `${gaps.length}× telefon`} přestal posílat polohu, celkem na {mins(gaps.reduce((t, g) => t + g.time, 0))}. V mapě je tam rovná čára.</p>
+        <button type="button" class="link" disabled={busy} onClick={() => { setBusy(true); void repairTrack(i).finally(() => setBusy(false)); }}>{busy ? 'Hledám cestu…' : 'Doplnit podle mapy'}</button></div>}
+      {i.orig && <p class="meta">Část trasy je doplněná podle mapy. <button type="button" class="link" onClick={() => void unrepairTrack(i)}>Vrátit původní záznam</button></p>}
 
       {i.kind === 'route' && <>
         <h3>Naplánovat</h3>

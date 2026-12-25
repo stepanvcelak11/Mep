@@ -59,6 +59,7 @@ S internetem stáhne předpověď a porovná ji s tím, kde na trase v kterou ch
 ## Stopař, plány a statistiky
 
 - **Stopař:** Menu → **Zaznamenat trasu**. Nahrává cestu, vzdálenost, čas v pohybu, tempo a převýšení. Po uložení ukáže výškový profil, rychlost po trase, jednotlivé kilometry a zastávky.
+- **Výpadky GPS:** když telefon v kapse přestane posílat polohu, zůstane v záznamu rovná čára. Po uložení ji jedním klepnutím doplníš cestou ze stažené mapy, původní záznam jde kdykoli vrátit.
 - **Trasy na příště:** naplánovanou trasu uložíš hvězdičkou. Později ji upravíš, vybereš den a čas, uvidíš předpověď na ten den a připomínku si přidáš do kalendáře telefonu. Den předem se trasa ukáže na úvodní obrazovce.
 - **Co je poblízku:** v hledání klepni na Voda, WC, Jídlo, Obchod, Lékárna, Zastávka a další. Ukáže nejbližší místa ve stažených podrobných mapách. Jídlo, obchody a bankomaty mají až mapy stažené po 25. 12. 2026.
 - **Odkaz z jiné mapy:** zkopírovanou adresu z Mapy.com, Google, Apple nebo OSM vlož do hledání. Funguje i offline, kromě zkrácených odkazů.
