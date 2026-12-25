@@ -22,13 +22,16 @@ Aplikace se nasadí za pár minut. Mapy Česka a Evropy vyrábí zvlášť workf
 
 ### 3. Stáhni mapy
 
-V aplikaci otevři **Menu → Offline mapy a jízdní řády**. Možnosti jsou tři:
+S internetem je celá Evropa podrobná hned, bez stahování: ulice, domy, čísla popisná, pěšiny. Navigace, hledání ulic a provoz bez signálu ale potřebují mapu v telefonu. Otevři **Menu → Offline mapy**:
 
-| Co | K čemu |
-|---|---|
-| **Stáhnout okolí** | Kdekoli v Evropě. Vybereš čtverec 8, 15 nebo 25 km a telefon si mapu vyrobí sám z OpenStreetMap. U města počítej s 50 a více MB dat, radši na Wi-Fi. |
-| **Připravené oblasti** | Větší celky vyrobené předem: Česko pro auto, města, hory, hlavní silnice Evropy, MHD Brno a Praha. |
+| Možnost | Kdy |
+| --- | --- |
+| **Podrobné Česko** | Jedním klepnutím místo, kde jsi, okolí 40 km, nebo celé Česko. Přerušené stahování příště naváže. |
+| **Vlastní výřez / Stáhnout okolí** | Kdekoli v Evropě, čtverec 8 až 40 km. Krajinu a domy vezme hotové, cesty a místa z OpenStreetMap a mapu složí telefon sám. |
+| **Silnice a MHD** | Silnice Česka a Evropy pro auto, jízdní řády Brna a Prahy. |
 | **Ze souboru** | Mapa `.mep` od kamaráda, nebo jízdní řády jakéhokoli města jako GTFS `.zip`. |
+
+Načítání nestažené mapy z internetu vypneš v **Nastavení → Mapa z internetu**.
 
 Pro auto po Evropě si stáhni **Evropa – hlavní silnice**. Pokud máš u startu a cíle i podrobnou mapu, trasa na sebe navazuje.
 
@@ -108,7 +111,7 @@ GTFS ──────────┴─→ src/core/transit ──→ .mep ─
 
 **Proč OPFS.** Čte soubor po kouscích, takže se velká mapa nenačítá do paměti. Zapisuje se přes `SyncAccessHandle`, který umí i starší Safari.
 
-**Tři úrovně mapy.** `full` (všechno, město nebo pohoří), `roads` (silnice jednoho státu), `main` (hlavní tahy celé Evropy). Podrobnější vždy překryje hrubší.
+**Tři úrovně mapy.** `full` (všechno; Česko je rozdělené na překrývající se díly podle `tools/grid.ts`), `roads` (silnice jednoho státu), `main` (hlavní tahy celé Evropy). Podrobnější vždy překryje hrubší. Co v telefonu není, čte se z webu: Česko po kouscích ze stejných dílů, zbytek Evropy z [OpenFreeMap](https://openfreemap.org) přeložený do stejného stylu (`src/map/openmap.ts`).
 
 ## Vývoj
 
@@ -131,4 +134,4 @@ Další oblast nebo město do nabídky přidáš řádkem v `packs/regions.json`
 
 ## Zdroje dat
 
-Mapa © přispěvatelé [OpenStreetMap](https://www.openstreetmap.org/copyright), licence ODbL. Výšky: [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). Přehled Evropy: Natural Earth. Počasí: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Magnetické pole: WMM2025 (NOAA). Písmo: Noto Sans (OFL).
+Mapa © přispěvatelé [OpenStreetMap](https://www.openstreetmap.org/copyright), licence ODbL. Podrobná mapa mimo Česko: [OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://openmaptiles.org). Výšky: [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). Přehled Evropy: Natural Earth. Počasí: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Magnetické pole: WMM2025 (NOAA). Písmo: Noto Sans (OFL).
