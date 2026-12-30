@@ -40,7 +40,11 @@ export async function onlineSearch(q: string, near: LonLat | null): Promise<Sear
   const u = new URL('https://photon.komoot.io/api/'); u.searchParams.set('q', q); u.searchParams.set('limit', '12');
   // Přibližná poloha stačí na seřazení výsledků.
   if (near) { u.searchParams.set('lon', near[0].toFixed(1)); u.searchParams.set('lat', near[1].toFixed(1)); }
-  const r = await fetch(u, { signal: AbortSignal.timeout(12000) }).catch(() => null);
-  if (!r?.ok) throw new Error('Hledání na internetu teď neodpovídá. Zkus to za chvíli.');
-  return photonHits((await r.json()) as Photon, near);
+  const ask = async () => { const r = await fetch(u, { signal: AbortSignal.timeout(12000) }).catch(() => null); return r?.ok ? photonHits((await r.json()) as Photon, near) : null; };
+  const hits = await ask();
+  if (!hits) throw new Error('Hledání na internetu teď neodpovídá. Zkus to za chvíli.');
+  // Místní názvy jsou v Evropě nejlepší, ale japonštinu nebo arabštinu tu málokdo přečte: tam radši anglicky.
+  if (!hits.some((h) => /[^\p{Script=Latin}\P{L}]/u.test(h.name))) return hits;
+  u.searchParams.set('lang', 'en');
+  return (await ask()) ?? hits;
 }

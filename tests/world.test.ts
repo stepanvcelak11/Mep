@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { effort, levelOf } from '../src/core/effort';
 import { distance, type LonLat } from '../src/core/geo';
 import { decodeShape, plansFrom, valhallaRequest, type VResponse } from '../src/core/online';
 import { DEFAULT_OPTIONS } from '../src/core/routing/profiles';
 import { type LayerState, LAYER_DEFS } from '../src/map/layers';
 import { PALETTE, withColors } from '../src/map/theme';
-import { photonHits } from '../src/worker/online';
+import { onlineSearch, photonHits } from '../src/worker/online';
 import { grid } from './router.test';
 
 const encode = (pts: LonLat[]) => {
@@ -36,6 +36,14 @@ describe('trasa z internetu', () => {
     const q = valhallaRequest(A, 'bike', { ...DEFAULT_OPTIONS, goal: 'easy' }, 2);
     expect(q.costing_options.bicycle).toMatchObject({ use_hills: 0, cycling_speed: 18 });
     expect(q.alternates).toBe(0);
+  });
+  it('nečitelné písmo vymění za anglické názvy, české nechá', async () => {
+    const seen: string[] = [], names: Record<string, string> = { jp: '渋谷駅', cz: 'Říčany' };
+    vi.stubGlobal('fetch', async (u: URL) => { seen.push(u.search); const en = u.searchParams.get('lang') === 'en'; return { ok: true, json: async () => ({ features: [{ geometry: { coordinates: [1, 1] }, properties: { name: en ? 'Shibuya Station' : names[u.searchParams.get('q')!] } }] }) }; });
+    expect((await onlineSearch('jp', null))[0].name).toBe('Shibuya Station');
+    expect((await onlineSearch('cz', null))[0].name).toBe('Říčany');
+    expect(seen.length).toBe(3);
+    vi.unstubAllGlobals();
   });
   it('výsledky hledání přeloží a neopakuje', () => {
     const f = (name: string | undefined, lon: number, p = {}) => ({ geometry: { coordinates: [lon, 35.6] as [number, number] }, properties: { name, country: 'Japonsko', ...p } });

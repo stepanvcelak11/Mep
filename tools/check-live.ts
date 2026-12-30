@@ -9,7 +9,7 @@ import { cellKey, parseForecast, requestUrl } from '../src/core/weather';
 import { parseGtfs } from '../src/core/transit/gtfs';
 import { type RideLeg, Transit } from '../src/core/transit/raptor';
 import { fetchOverpass } from '../src/worker/overpass';
-import { photonHits } from '../src/worker/online';
+import { onlineSearch } from '../src/worker/online';
 import { plansFrom, VALHALLA, valhallaRequest, type VResponse } from '../src/core/online';
 import { DEFAULT_OPTIONS } from '../src/core/routing/profiles';
 
@@ -53,8 +53,9 @@ for (const [name, mode, pts] of [['Tokio pěšky', 'foot', [[139.7006, 35.6896],
 await check('Hledání na internetu (Photon)', async () => {
   const r = await fetch('https://photon.komoot.io/api/?q=Shibuya%20Station&limit=5&lon=139.7&lat=35.7', { headers: { Origin: 'https://example.org' } });
   if (!r.ok || !r.headers.get('access-control-allow-origin')) throw new Error(`HTTP ${r.status}, CORS ${r.headers.get('access-control-allow-origin')}`);
-  const h = photonHits((await r.json()) as never, [139.7, 35.7]);
+  const h = await onlineSearch('Shibuya Station', [139.7, 35.7]);
   if (!h.length || h[0].dist! > 20000) throw new Error(JSON.stringify(h).slice(0, 200));
+  if (!h.some((x) => /[a-z]/i.test(x.name))) throw new Error('Názvy nejsou latinkou');
   return h.map((x) => `${x.name} (${x.kind}, ${x.context})`).join('; ');
 });
 await check('Výšky (AWS)', async () => { const r = await fetch('https://s3.amazonaws.com/elevation-tiles-prod/terrarium/12/2236/1405.png', { headers: { Origin: 'https://example.org' } }); if (!r.ok || !r.headers.get('access-control-allow-origin')) throw new Error(`HTTP ${r.status}, CORS ${r.headers.get('access-control-allow-origin')}`); return `${(await r.arrayBuffer()).byteLength} B`; });
