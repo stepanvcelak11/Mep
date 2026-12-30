@@ -3,12 +3,13 @@ import { isHex } from '../core/color';
 import type { BBox, LonLat } from '../core/geo';
 import type { Plan } from '../core/plan';
 import type { Mode } from '../core/routing/graph';
-import { DEFAULT_OPTIONS, type RouteOptions } from '../core/routing/profiles';
+import { DEFAULT_OPTIONS, type Goal, type RouteOptions } from '../core/routing/profiles';
 import type { Maneuver } from '../core/routing/maneuvers';
 import type { SearchHit } from '../core/search';
 import { sunTimes } from '../core/tracker';
 import { type LayerOverrides, layersFor } from '../map/layers';
-import type { ThemeName } from '../map/theme';
+import { type MapLook, PLAIN_MAP, type ThemeName } from '../map/theme';
+import type { Level } from '../core/effort';
 import type { PackInfo } from '../worker/engine';
 
 export const MODE_COLOR: Record<Mode, string> = { car: '#1f5fbf', foot: '#c9302c', run: '#b85a00', bike: '#1e7a4a' };
@@ -19,18 +20,22 @@ export interface Settings {
   /** Načítat nestažené části mapy z internetu. */
   webMap: boolean;
   voice: boolean; autoDim: boolean; withTransit: boolean; loopKm: number;
+  /** Okruh: podle čeho ho hledat, kolik minut, jak těžký a jaký terén. */
+  loopBy: 'length' | 'time' | 'effort'; loopMin: number; loopLevel: Level; loopGoal: Goal;
+  mapLook: MapLook;
   look: Look; puck: Puck; precise: boolean; weather: boolean; goals: Partial<Record<Mode | 'all', number>>;
 }
-export const DEFAULTS: Settings = { mode: 'foot', theme: 'auto', overrides: {}, options: DEFAULT_OPTIONS, webMap: true, voice: true, autoDim: false, withTransit: true, loopKm: 5,
+export const DEFAULTS: Settings = { mode: 'foot', theme: 'auto', overrides: {}, options: DEFAULT_OPTIONS, webMap: true, voice: true, autoDim: false, withTransit: true, loopKm: 5, loopBy: 'length', loopMin: 60, loopLevel: 1, loopGoal: 'best', mapLook: PLAIN_MAP,
   look: { accent: 'mode', corners: 'round', tint: false, big: false, ways: true }, puck: { shape: 'dot', color: '#1a73d9', edge: '#ffffff', size: 1, pulse: false, emoji: '🙂', photo: '' }, precise: true, weather: true, goals: {} };
 function load(): Settings {
-  try { const s = JSON.parse(localStorage.getItem('mep') ?? '{}') as Partial<Settings>; return { ...DEFAULTS, ...s, options: { ...DEFAULT_OPTIONS, ...s.options }, look: { ...DEFAULTS.look, ...s.look }, puck: { ...DEFAULTS.puck, ...s.puck } }; } catch { return DEFAULTS; }
+  try { const s = JSON.parse(localStorage.getItem('mep') ?? '{}') as Partial<Settings>; return { ...DEFAULTS, ...s, options: { ...DEFAULT_OPTIONS, ...s.options }, look: { ...DEFAULTS.look, ...s.look }, puck: { ...DEFAULTS.puck, ...s.puck }, mapLook: { ...PLAIN_MAP, ...s.mapLook } }; } catch { return DEFAULTS; }
 }
 export const settings = signal<Settings>(load());
 effect(() => { localStorage.setItem('mep', JSON.stringify(settings.value)); });
 export const set = (p: Partial<Settings>) => { settings.value = { ...settings.value, ...p }; };
 export const setOption = (p: Partial<RouteOptions>) => set({ options: { ...settings.value.options, ...p } });
 export const setLook = (p: Partial<Look>) => set({ look: { ...settings.value.look, ...p } });
+export const setMapLook = (p: Partial<MapLook>) => set({ mapLook: { ...settings.value.mapLook, ...p } });
 export const setPuck = (p: Partial<Puck>) => set({ puck: { ...settings.value.puck, ...p } });
 export const mode = computed(() => settings.value.mode);
 export const layers = computed(() => layersFor(mode.value, settings.value.overrides));
@@ -53,7 +58,7 @@ export const theme = computed<ThemeName>(() => {
   return !s || (clock.value > s.rise && clock.value < s.set) ? 'day' : 'night';
 });
 
-export type Panel = 'none' | 'search' | 'point' | 'plan' | 'loop' | 'menu' | 'library' | 'maps' | 'settings' | 'layers' | 'look' | 'item' | 'stats';
+export type Panel = 'none' | 'search' | 'point' | 'plan' | 'draw' | 'loop' | 'menu' | 'library' | 'maps' | 'settings' | 'layers' | 'look' | 'maplook' | 'item' | 'stats';
 export const panel = signal<Panel>('none');
 export const toast = signal<string | null>(null);
 let toastTimer = 0;

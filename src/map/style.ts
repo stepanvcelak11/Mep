@@ -3,7 +3,7 @@ import type { Detail } from '../core/container';
 import type { Mode } from '../core/routing/graph';
 import { mix, readable } from '../core/color';
 import { type LayerKey, type LayerState, POI_GROUP } from './layers';
-import { PALETTE, type Palette, type ThemeName } from './theme';
+import { type MapLook, PALETTE, type Palette, PLAIN_MAP, type ThemeName, withColors } from './theme';
 
 /** Každá úroveň podrobnosti je vlastní zdroj, aby se dala zvětšovat nad své nejvyšší přiblížení. */
 export const LEVELS: { id: Detail; maxzoom: number }[] = [{ id: 'main', maxzoom: 10 }, { id: 'roads', maxzoom: 12 }, { id: 'full', maxzoom: 14 }];
@@ -13,15 +13,21 @@ const is = (key: string, ...v: string[]): Ex => ['in', ['get', key], ['literal',
 const zoom = (...s: (number | Ex)[]): Ex => ['interpolate', ['exponential', 1.5], ['zoom'], ...s] as Ex;
 const linear = (...s: number[]): Ex => ['interpolate', ['linear'], ['zoom'], ...s] as unknown as Ex;
 
+/** Zvětší výstupy výrazu závislého na přiblížení; samotný `zoom` se do násobení zabalit nesmí. */
+function scaled(e: number | unknown[], f: number): unknown {
+  if (typeof e === 'number') return e * f;
+  return e.map((v, i) => (i < 4 || i % 2 ? v : typeof v === 'number' ? v * f : ['*', v, f]));
+}
+
 /** Podle třídy silnice: hodnota pro dálnici, I., II., III. třídu a zbytek. */
 const byClass = (mw: number, tr: number, pr: number, se: number, te: number, rest: number): Ex =>
   ['*', ['case', ['==', ['get', 'ln'], 1], 0.65, 1], ['match', ['get', 'k'], 'motorway', mw, 'trunk', tr, 'primary', pr, 'secondary', se, 'tertiary', te, rest]];
 
-export interface StyleInput { theme: ThemeName; mode: Mode; layers: LayerState; levels: Detail[]; /** hlavní barva; bez ní mají cesty barvy podle druhu */ accent?: string; /** barvu si uživatel vybral sám */ custom?: boolean; /** mění se s balíčky, aby se dlaždice načetly znovu */ version: string }
+export interface StyleInput { theme: ThemeName; mode: Mode; layers: LayerState; levels: Detail[]; /** hlavní barva; bez ní mají cesty barvy podle druhu */ accent?: string; /** barvu si uživatel vybral sám */ custom?: boolean; /** vlastní barvy a velikosti mapy */ look?: MapLook; /** mění se s balíčky, aby se dlaždice načetly znovu */ version: string }
 
 export function buildStyle(i: StyleInput): StyleSpecification {
-  const p = PALETTE[i.theme];
-  const sources: StyleSpecification['sources'] = { base: { type: 'geojson', data: new URL('europe.json', document.baseURI).href } };
+  const p = withColors(PALETTE[i.theme], i.theme, i.look?.colors ?? {});
+  const sources: StyleSpecification['sources'] = { base: { type: 'geojson', data: new URL('world.json', document.baseURI).href } };
   const layers: LayerSpecification[] = [
     { id: 'sea', type: 'background', paint: { 'background-color': p.sea } },
     { id: 'base-land', type: 'fill', source: 'base', filter: ['==', ['get', 'k'], 'land'], paint: { 'fill-color': p.base, 'fill-antialias': false } },
@@ -33,20 +39,22 @@ export function buildStyle(i: StyleInput): StyleSpecification {
     sources[id] = { type: 'vector', tiles: [`mep://${id}/{z}/{x}/{y}?${i.version}`], minzoom: 5, maxzoom, attribution: id === i.levels[0] ? '© OpenStreetMap, OpenMapTiles, OpenFreeMap' : undefined };
     layers.push(...level(id, p, i));
   }
+  const big = i.look?.text ?? 1;
+  if (big !== 1) for (const l of layers) if (l.type === 'symbol' && l.layout?.['text-size']) l.layout['text-size'] = scaled(l.layout['text-size'] as never, big) as never;
   return { version: 8, glyphs: 'mepfont://{fontstack}/{range}', sources, layers };
 }
 
-function level(src: Detail, p: Palette, { mode, layers: on, theme, accent, custom }: StyleInput): LayerSpecification[] {
+function level(src: Detail, p: Palette, { mode, layers: on, theme, accent, custom, look = PLAIN_MAP }: StyleInput): LayerSpecification[] {
   const car = mode === 'car', sun = theme === 'sun';
   const out: LayerSpecification[] = [];
   // Každý režim má svou barvu: pěšky svítí pěšiny, na kole cyklostezky, v autě dálnice. Ostatní cesty ustoupí.
   const own = accent && readable(accent, p.ground, sun ? 4.5 : 3), quiet = (c: string) => (own && !sun ? mix(c, p.ground, 0.4) : c), walk = mode === 'foot' || mode === 'run', bike = mode === 'bike';
   // Pěšiny jsou klidně hnědé: červená nebo oranžová čárkovaná čára se na mapě čte jako uzávěrka. Chodníky ustoupí ještě víc.
-  const trail = own && custom ? mix(own, p.ground, sun ? 0 : 0.25) : p.path;
+  const mine = sun ? {} : look.colors, trail = own && custom && !mine.path ? mix(own, p.ground, sun ? 0 : 0.25) : p.path;
   const c = {
-    foot: own && walk ? trail : quiet(p.path), side: own && walk ? (sun ? trail : mix(trail, p.ground, 0.35)) : quiet(p.track), track: own && bike ? own : own && walk ? trail : quiet(p.track), cycle: own && bike ? own : quiet(p.cycle),
+    foot: own && walk ? trail : quiet(p.path), side: own && walk ? (sun ? trail : mix(trail, p.ground, 0.35)) : quiet(p.track), track: own && bike ? own : own && walk ? trail : quiet(p.track), cycle: own && bike && !mine.cycle ? own : quiet(p.cycle),
     // Dálnice jen do odstínu: plnou barvou se kreslí naplánovaná trasa a musí na nich být vidět.
-    motorway: own && car ? mix(own, p.ground, 0.35) : p.motorway, trunk: own && car ? mix(own, p.ground, 0.55) : p.trunk,
+    motorway: own && car && !mine.main ? mix(own, p.ground, 0.35) : p.motorway, trunk: own && car && !mine.main ? mix(own, p.ground, 0.55) : p.trunk,
   };
   const add = (l: Record<string, unknown> & { id: string; type: string; 'source-layer': string }) => out.push({ source: src, ...l, id: `${src}-${l.id}` } as LayerSpecification);
   const major = is('k', 'motorway', 'trunk', 'primary', 'secondary', 'tertiary');
@@ -61,7 +69,7 @@ function level(src: Detail, p: Palette, { mode, layers: on, theme, accent, custo
   add({ id: 'water', type: 'fill', 'source-layer': 'water', paint: { 'fill-color': p.water } });
   if (on.contours) add({ id: 'contour', type: 'line', 'source-layer': 'contour', minzoom: 12, paint: { 'line-color': p.contour, 'line-width': ['match', ['get', 'm'], 1, sun ? 1.3 : 1, sun ? 0.7 : 0.5], 'line-opacity': linear(12, 0.4, 14, 0.75) } });
 
-  add({ id: 'building', type: 'fill', 'source-layer': 'building', minzoom: 13.5, paint: { 'fill-color': p.building, 'fill-outline-color': p.buildingEdge, 'fill-opacity': linear(13.5, 0, 14.5, 1) } });
+  if (on.buildings) add({ id: 'building', type: 'fill', 'source-layer': 'building', minzoom: 13.5, paint: { 'fill-color': p.building, 'fill-outline-color': p.buildingEdge, 'fill-opacity': linear(13.5, 0, 14.5, 1) } });
 
   // Trajekty a železnice
   add({ id: 'ferry', type: 'line', 'source-layer': 'road', filter: is('k', 'ferry'), paint: { 'line-color': p.waterText, 'line-width': 1.2, 'line-dasharray': [4, 3] } });
@@ -69,7 +77,7 @@ function level(src: Detail, p: Palette, { mode, layers: on, theme, accent, custo
 
   // Silnice: v autě široké a barevné, pěšky tlumené, ať vyniknou cesty.
   const w = (z: number) => {
-    const s = car ? 1 : 0.72;
+    const s = (car ? 1 : 0.72) * look.ways;
     if (z === 6) return byClass(1.2 * s, 1 * s, 0.6 * s, 0.4, 0.3, 0.2);
     if (z === 10) return byClass(3.4 * s, 2.8 * s, 2.2 * s, 1.5 * s, 1.1 * s, 0.6);
     if (z === 14) return byClass(8 * s, 7 * s, 6.5 * s, 5.5 * s, 4.6 * s, 3 * s);
@@ -88,7 +96,7 @@ function level(src: Detail, p: Palette, { mode, layers: on, theme, accent, custo
   add({ id: 'major', type: 'line', 'source-layer': 'road', filter: ['all', major, notTunnel], layout: lineLayout, paint: { 'line-color': color, 'line-width': width(0) } });
 
   if (on.paths) {
-    const k = sun ? 1.5 : 1;
+    const k = (sun ? 1.5 : 1) * look.ways;
     add({ id: 'track', type: 'line', 'source-layer': 'road', minzoom: 11, filter: is('k', 'track'), layout: { 'line-cap': 'butt' }, paint: { 'line-color': c.track, 'line-width': zoom(11, 0.5 * k, 14, 1.5 * k, 18, 4 * k), 'line-dasharray': [6, 1.5] } });
     add({ id: 'foot', type: 'line', 'source-layer': 'road', minzoom: 12, filter: is('k', 'path', 'footway', 'bridleway'), paint: { 'line-color': ['match', ['get', 'k'], 'footway', c.side, c.foot], 'line-width': zoom(12, 0.6 * k, 14, 1.2 * k, 18, 2.4 * k), 'line-dasharray': [3, 1.6],
       // Městské chodníky lemují každou ulici. Dokud není mapa hodně zblízka, mají být jen naznačené.
@@ -119,7 +127,7 @@ function level(src: Detail, p: Palette, { mode, layers: on, theme, accent, custo
     poi('poi', 14.5, kinds.filter((k) => k !== 'bench' && !early.includes(k)));
     poi('poi-top', 12, kinds.filter((k) => early.includes(k)));
   }
-  add({ id: 'house', type: 'symbol', 'source-layer': 'house', minzoom: 16.5, layout: { 'text-field': ['get', 'n'], 'text-font': REG, 'text-size': linear(16, 9, 18.5, sun ? 14 : 12), 'text-padding': 1 }, paint: { 'text-color': p.textSoft, ...halo } });
+  if (on.numbers) add({ id: 'house', type: 'symbol', 'source-layer': 'house', minzoom: 16.5, layout: { 'text-field': ['get', 'n'], 'text-font': REG, 'text-size': linear(16, 9, 18.5, sun ? 14 : 12), 'text-padding': 1 }, paint: { 'text-color': p.textSoft, ...halo } });
   add({ id: 'water-name', type: 'symbol', 'source-layer': 'water', minzoom: 12, filter: ['has', 'n'], layout: { 'text-field': ['get', 'n'], 'text-font': ITA, 'text-size': 11, 'text-max-width': 6 }, paint: { 'text-color': p.waterText, ...halo } });
   add({ id: 'river-name', type: 'symbol', 'source-layer': 'waterway', minzoom: 12, filter: ['has', 'n'], layout: { 'symbol-placement': 'line', 'text-field': ['get', 'n'], 'text-font': ITA, 'text-size': 11, 'symbol-spacing': 400 }, paint: { 'text-color': p.waterText, ...halo } });
   add({ id: 'place-small', type: 'symbol', 'source-layer': 'place', minzoom: 10, maxzoom: 17, filter: ['>=', ['get', 'rank'], 4], layout: { 'text-field': ['get', 'n'], 'text-font': REG, 'text-size': linear(10, 10, 15, 14), 'symbol-sort-key': ['get', 'rank'], 'text-max-width': 7 }, paint: { 'text-color': p.textSoft, ...halo } });

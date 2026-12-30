@@ -18,6 +18,7 @@ import { packTransit } from '../core/transit/pack';
 import { Transit } from '../core/transit/raptor';
 import { decodePlaces } from '../core/places';
 import { fetchOverpass, fetchTerrarium } from './overpass';
+import { onlineRoute, onlineSearch } from './online';
 import { listPacks, removePack, savePack } from './storage';
 
 export interface PackInfo { header: PackHeader; blob: Blob; size: number }
@@ -49,7 +50,7 @@ const routerOf = (p: Pack) => lazy(routers, p, async () => {
   return new Router(g, await demOf(p));
 }, 3);
 const indexOf = (p: Pack) => lazy(indexes, p, async () => SearchIndex.decode(await p.read('search')), 10);
-/** Města Evropy a obce Česka jsou v aplikaci vždy, i bez stažené mapy. */
+/** Města světa a obce Česka jsou v aplikaci vždy, i bez stažené mapy. */
 let places: Promise<SearchIndex> | null = null;
 const placesOf = () => (places ??= fetch(new URL('../core/places.txt', import.meta.url)).then(async (r) => { if (!r.ok) throw new Error(); return decodePlaces(await r.text()); }).catch((e) => { places = null; throw e; }));
 const detailed = (at: LonLat) => covering([at]).some((p) => (p.header.detail ?? 'full') === 'full');
@@ -151,6 +152,27 @@ const infos = (): PackInfo[] => packs.map((p) => ({ header: p.header, blob: p.bl
 const refresh = async () => { packs = await listPacks(); return infos(); };
 const slug = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'oblast';
 
+/** Leží všechny body v jedné mapě, která na tenhle způsob pohybu stačí? */
+const withMap = (pts: LonLat[], mode: Mode) => covering(pts).some((p) => (mode === 'car' ? p.header.detail !== 'main' : (p.header.detail ?? 'full') === 'full'));
+async function localRoute(a: { points: LonLat[]; mode: Mode; options: RouteOptions; alternatives: number }): Promise<Plan[]> {
+  try {
+    const { routes, level } = await withRouter(a.points, a.mode, (r, p) => ({ routes: r.route(a.points, a.mode, a.options, a.alternatives), level: p.header.detail }));
+    if (level !== 'roads') return routes.map((route) => ({ route }));
+    // Mapa silnic nezná každou ulici. Kde je podrobná mapa, začít a skončit podle ní.
+    const local = localIn('roads', a.options), out: Plan[] = [];
+    for (const x of routes) out.push({ route: (await refine(x, a.points[0], a.points[a.points.length - 1], local)).route });
+    return a.options.goal === 'short' ? out.sort((x, y) => x.route.length - y.route.length) : out.sort((x, y) => x.route.duration - y.route.duration);
+  } catch (e) {
+    const areas = maps().filter((p) => (a.mode === 'car' ? p.header.detail !== 'main' : p.header.detail === 'full'));
+    if (e instanceof RouteError && a.points.every((q) => areas.some((p) => inBBox(p.header.bbox, q[0], q[1])))) try {
+      return [{ route: await stitch(areas.map((p) => ({ bbox: p.header.bbox, load: () => routerOf(p) })), a.points, a.mode, a.options) }];
+    } catch (e2) { if (!(e2 instanceof RouteError)) throw e2; }
+    const main = a.mode === 'car' && e instanceof RouteError ? covering(a.points).find((p) => p.header.detail === 'main') : undefined;
+    if (!main) throw e;
+    return [await longHaul(a.points, main, a.options)];
+  }
+}
+
 const api = {
   list: () => refresh(),
 
@@ -202,27 +224,23 @@ const api = {
     return refresh();
   },
 
-  async route(a: { points: LonLat[]; mode: Mode; options: RouteOptions; alternatives: number }): Promise<Plan[]> {
+  /** Nejdřív z map v telefonu; kde chybí a je internet (`web`), spočítá trasu server. */
+  async route(a: { points: LonLat[]; mode: Mode; options: RouteOptions; alternatives: number; web?: boolean }): Promise<Plan[]> {
     try {
-      const { routes, level } = await withRouter(a.points, a.mode, (r, p) => ({ routes: r.route(a.points, a.mode, a.options, a.alternatives), level: p.header.detail }));
-      if (level !== 'roads') return routes.map((route) => ({ route }));
-      // Mapa silnic nezná každou ulici. Kde je podrobná mapa, začít a skončit podle ní.
-      const local = localIn('roads', a.options), out: Plan[] = [];
-      for (const x of routes) out.push({ route: (await refine(x, a.points[0], a.points[a.points.length - 1], local)).route });
-      return out.sort((x, y) => x.route.duration - y.route.duration);
+      const own = await localRoute(a);
+      // Dálková trasa s kusem vzdušnou čarou: server ji umí celou po silnicích.
+      return a.web && own[0].notice ? await onlineRoute(a.points, a.mode, a.options, a.alternatives).catch(() => own) : own;
     } catch (e) {
-      const areas = maps().filter((p) => (a.mode === 'car' ? p.header.detail !== 'main' : p.header.detail === 'full'));
-      if (e instanceof RouteError && a.points.every((q) => areas.some((p) => inBBox(p.header.bbox, q[0], q[1])))) try {
-        return [{ route: await stitch(areas.map((p) => ({ bbox: p.header.bbox, load: () => routerOf(p) })), a.points, a.mode, a.options) }];
-      } catch (e2) { if (!(e2 instanceof RouteError)) throw e2; }
-      const main = a.mode === 'car' && e instanceof RouteError ? covering(a.points).find((p) => p.header.detail === 'main') : undefined;
-      if (!main) throw e;
-      return [await longHaul(a.points, main, a.options)];
+      if (!a.web || !(e instanceof RouteError)) throw e;
+      // Když mapa v telefonu je celá a cesta v ní nevede, je to skutečná odpověď.
+      if (withMap(a.points, a.mode)) throw e;
+      return await onlineRoute(a.points, a.mode, a.options, a.alternatives);
     }
   },
+  webSearch: (a: { q: string; near: LonLat | null }) => onlineSearch(a.q, a.near),
 
-  async loops(a: { start: LonLat; length: number; mode: Mode; options: RouteOptions; seed: number }): Promise<Plan[]> {
-    return (await withRouter([a.start], a.mode, (r) => r.loops(a.start, a.length, a.mode, a.options, a.seed))).map((route) => ({ route }));
+  async loops(a: { start: LonLat; target: number; by: 'length' | 'time' | 'effort'; mode: Mode; options: RouteOptions; seed: number }): Promise<Plan[]> {
+    return (await withRouter([a.start], a.mode, (r) => r.loops(a.start, a.target, a.mode, a.options, a.seed, a.by))).map((route) => ({ route }));
   },
 
   /** Je pro tyto body nahraný jízdní řád platný v daný den? */
@@ -319,7 +337,7 @@ export type Api = { [K in keyof typeof api]: (...a: Parameters<(typeof api)[K]>)
 
 // Po jednom: vyhledávací pole routeru jsou sdílená a úložiště nesnese souběh.
 let queue: Promise<unknown> = Promise.resolve();
-const PARALLEL = new Set(['search', 'nearby', 'describe', 'elevations', 'transitStatus']);
+const PARALLEL = new Set(['search', 'webSearch', 'nearby', 'describe', 'elevations', 'transitStatus']);
 self.onmessage = (ev: MessageEvent<{ id: number; method: keyof typeof api; arg: never }>) => {
   const { id, method, arg } = ev.data;
   let last = 0;

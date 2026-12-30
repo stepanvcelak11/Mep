@@ -6,6 +6,7 @@ import { type BBox, bboxAround, boundsOf, destination } from '../core/geo';
 import { readable } from '../core/color';
 import { compass } from '../app/gps';
 import { cuts } from '../app/recorder';
+import { KIND_LABEL } from '../core/search';
 import { splitAt } from '../core/stats';
 import { reload, webMap } from '../app/packs';
 import { accent, dim, follow, gps, itemId, items, job, layers, mode, nav, packs, panel, picked, plan, planIndex, plans, points, puckColor, rec, settings, stops, theme, view } from '../app/state';
@@ -63,14 +64,14 @@ export function createMap(el: HTMLElement, onTap: (lon: number, lat: number, nam
   const levels = computed(() => LEVELS.map((l) => l.id).filter((id) => webMap.value || packs.value.some((p) => p.header.kind === 'map' && (p.header.detail ?? 'full') === id)));
   const version = computed(() => packs.value.map((p) => p.header.created).join().replace(/\D/g, '').slice(-24) + `-${reload.value}`);
   const compose = () => {
-    const s = buildStyle({ theme: theme.value, mode: mode.value, layers: layers.value, levels: levels.value, version: version.value, accent: settings.value.look.ways ? accent.value : undefined, custom: settings.value.look.accent !== 'mode' });
+    const s = buildStyle({ theme: theme.value, mode: mode.value, layers: layers.value, levels: levels.value, version: version.value, accent: settings.value.look.ways ? accent.value : undefined, custom: settings.value.look.accent !== 'mode', look: settings.value.mapLook });
     for (const [id, d] of Object.entries(data)) s.sources[id] = { type: 'geojson', data: d };
     s.layers.push(...overlays(readable(accent.value, theme.value === 'night' ? '#14191b' : '#f3f4ee', 2.2), puckColor.value, theme.value === 'night', theme.value === 'sun' ? 1.3 : 1));
     return s;
   };
   map = new GlMap({
     container: el, style: untracked(compose), center: saved?.center ?? [15.3, 49.8], zoom: saved?.zoom ?? 5.5,
-    maxBounds: [[-40, 28], [60, 74]], minZoom: 3, maxZoom: 18.5, attributionControl: { compact: true }, pixelRatio: Math.min(devicePixelRatio, 2.5), // víc už oko nepozná, baterie ano
+    minZoom: 1.5, maxZoom: 18.5, attributionControl: { compact: true }, pixelRatio: Math.min(devicePixelRatio, 2.5), // víc už oko nepozná, baterie ano
     fadeDuration: 100, rollEnabled: false,
   });
   map.touchPitch.disable();
@@ -88,6 +89,8 @@ export function createMap(el: HTMLElement, onTap: (lon: number, lat: number, nam
   map.on('rotate', () => { view.value = { ...view.peek(), bearing: map.getBearing() }; });
 
   // Klepnutí a podržení. Podržení je vlastní, protože iOS žádnou událost neposílá.
+  // Mapa světa se do stran opakuje; souřadnice musí zůstat v rozsahu.
+  const tapped = (at: { wrap(): { lng: number; lat: number } }, name: string, held: boolean) => { const { lng, lat } = at.wrap(); onTap(lng, lat, name, held); };
   let hold = 0, held = false, tap = 0, tapAt: { x: number; y: number } | null = null;
   // Klepnutí chvilku počká, jestli z něj nebude dvojité, kterým se mapa přibližuje.
   const untap = () => { clearTimeout(tap); tapAt = null; };
@@ -99,20 +102,20 @@ export function createMap(el: HTMLElement, onTap: (lon: number, lat: number, nam
     const [lon, lat] = (f.geometry as GeoJSON.Point).coordinates;
     return { lon, lat, name: String(f.properties.n ?? f.properties.name ?? ''), kind: String(f.properties.k ?? '') };
   };
-  map.on('touchstart', (e) => { cancel(); held = false; if (e.points.length === 1) hold = window.setTimeout(() => { held = true; navigator.vibrate?.(20); onTap(e.lngLat.lng, e.lngLat.lat, '', true); }, 500); });
+  map.on('touchstart', (e) => { cancel(); held = false; if (e.points.length === 1) hold = window.setTimeout(() => { held = true; navigator.vibrate?.(20); tapped(e.lngLat, '', true); }, 500); });
   for (const ev of ['dragstart', 'zoomstart', 'dblclick'] as const) map.on(ev, untap);
   for (const ev of ['touchend', 'touchmove', 'touchcancel', 'dragstart', 'zoomstart'] as const) map.on(ev, cancel);
-  map.on('contextmenu', (e) => { if (!held) { held = true; onTap(e.lngLat.lng, e.lngLat.lat, '', true); setTimeout(() => { held = false; }, 400); } });
+  map.on('contextmenu', (e) => { if (!held) { held = true; tapped(e.lngLat, '', true); setTimeout(() => { held = false; }, 400); } });
   map.on('click', (e) => {
     if (held) { held = false; return; }
     const alt = map.getLayer('alt') ? map.queryRenderedFeatures([[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]], { layers: ['alt'] })[0] : undefined;
     if (alt && !nav.value) { planIndex.value = alt.properties.i as number; return; }
     const f = nameAt(e.point);
-    if (f) onTap(f.lon, f.lat, f.name || f.kind, false); else {
+    if (f) onTap(f.lon, f.lat, f.name || KIND_LABEL[f.kind] || 'Bod na mapě', false); else {
       const again = tapAt && Math.hypot(tapAt.x - e.point.x, tapAt.y - e.point.y) < 40;
       untap();
       if (again) return;
-      tapAt = e.point; tap = window.setTimeout(() => { tapAt = null; onTap(e.lngLat.lng, e.lngLat.lat, '', false); }, 280);
+      tapAt = e.point; tap = window.setTimeout(() => { tapAt = null; tapped(e.lngLat, '', false); }, 280);
     }
   });
 
@@ -153,7 +156,7 @@ function bindData() {
       push('route', fc(out.filter((f) => (f.geometry as GeoJSON.LineString).coordinates.length > 1)));
       return;
     }
-    if (panel.value !== 'plan' && panel.value !== 'loop') { push('route', fc([])); return; }
+    if (!['plan', 'loop', 'draw'].includes(panel.value)) { push('route', fc([])); return; }
     const out = plans.value.flatMap((p, i) => (i === planIndex.value ? [] : [line(p.route.coords, { k: 'alt', i })]));
     const p = plan.value;
     if (p) {
@@ -162,7 +165,7 @@ function bindData() {
     }
     push('route', fc(out));
   });
-  effect(() => { const ps = plans.value; if (ps.length && !nav.peek()) fit(ps.flatMap((p) => p.route.coords)); });
+  effect(() => { const ps = plans.value; if (ps.length && !nav.peek() && panel.peek() !== 'draw') fit(ps.flatMap((p) => p.route.coords)); });
   effect(() => {
     push('items', fc([
       ...items.value.filter((i) => i.visible || (panel.value === 'item' && itemId.value === i.id)).flatMap((i) => (i.geojson ? i.geojson.features.map((f) => ({ ...f, properties: { ...f.properties, color: i.color } })) : i.coords.filter((c) => c.length > 1).map((c) => line(c.map((p) => [p[0], p[1]]), { color: i.color })))),
@@ -242,10 +245,10 @@ function bindMarkers() {
   let marks: Marker[] = [];
   effect(() => {
     marks.forEach((m) => m.remove()); marks = [];
-    if (panel.value !== 'plan' || nav.value) return;
+    if ((panel.value !== 'plan' && panel.value !== 'draw') || nav.value) return;
     stops.value.forEach((s, i, all) => {
       if (!s || s.me) return;
-      const e = el(`pin ${i === 0 ? 'start' : i === all.length - 1 ? 'end' : 'via'}`, i === 0 || i === all.length - 1 ? '' : String(i));
+      const e = el(`pin ${i === 0 ? 'start' : i === all.length - 1 ? 'end' : 'via'}`, panel.value === 'draw' ? String(i + 1) : i === 0 || i === all.length - 1 ? '' : String(i));
       const m = new Marker({ element: e, draggable: true, anchor: 'center' }).setLngLat([s.lon, s.lat]).addTo(map);
       m.on('dragend', () => { const p = m.getLngLat(); setStop(i, { lon: p.lng, lat: p.lat, label: 'Bod na mapě' }); });
       marks.push(m);

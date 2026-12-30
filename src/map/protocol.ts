@@ -4,7 +4,7 @@ import { addProtocol } from 'maplibre-gl';
 import { PbfReader } from 'pbf';
 import { PMTiles } from 'pmtiles';
 import { type Detail, Pack } from '../core/container';
-import { type BBox, bboxContains, bboxIntersects, tileBBox } from '../core/geo';
+import { type BBox, bboxContains, bboxIntersects, latToTile, lonToTile, tileBBox } from '../core/geo';
 import type { CatalogEntry } from '../app/state';
 import cesko from './cesko.json';
 import { fromOpenMapTiles, planetTile } from './openmap';
@@ -55,7 +55,7 @@ const domestic = (b: BBox) => [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], 
 const abroad = async (z: number, x: number, y: number, signal?: AbortSignal) => fromOpenMapTiles(await planetTile(z, x, y, signal));
 
 /** Už prohlédnuté dlaždice z webu zůstanou chvíli v telefonu, takže se neplatí dvakrát a něco je vidět i bez signálu. */
-const SEEN = 'dlazdice-1', FRESH = 14 * 864e5, KEEP = 3000;
+const SEEN = 'dlazdice-1', FRESH = 14 * 864e5, KEEP = 5000;
 let writes = 0;
 async function seen(path: string, load: () => Promise<Uint8Array>): Promise<Uint8Array> {
   const c = await globalThis.caches?.open(SEEN).catch(() => null), url = `https://dlazdice.invalid/${path}`, hit = await c?.match(url).catch(() => undefined);
@@ -86,7 +86,8 @@ export async function tile(detail: Detail, z: number, x: number, y: number, sign
   const there = web.filter(hit);
   try {
     if (detail !== 'full') return there.length ? await seen(`${detail}/${z}/${x}/${y}`, () => read([there.find(covers) ?? there].flat(), z, x, y, signal)) : await read(here, z, x, y);
-    if (z < 8 || (z < 11 && here.length)) return await read(here, z, x, y);
+    // Přehled Evropy mají vlastní silniční mapy, zbytek světa ho bere z internetu taky.
+    if ((z < 8 && bboxIntersects(EUROPE, box)) || (z < 11 && here.length)) return await read(here, z, x, y);
     if (z > 10 && domestic(box)) {
       const one = there.find(covers), many = [...here.filter((s) => s.houses), ...there];
       if (one || many.length) return await seen(`full/${z}/${x}/${y}`, () => read(one ? [one] : many, z, x, y, signal));
@@ -97,6 +98,21 @@ export async function tile(detail: Detail, z: number, x: number, y: number, sign
     missed = true;
     return read(here, z, x, y);
   }
+}
+const EUROPE: BBox = [-25, 34, 45, 71.5];
+
+/** Před cestou si připraví dlaždice podél trasy, aby mapa při navigaci nezmizela, když vypadne signál. */
+export async function keepAlong(coords: number[][], car: boolean, wanted: () => boolean) {
+  const todo = new Set<string>(), max = car ? 600 : 400, side = car ? [0] : [-1, 0, 1];
+  let px = NaN, py = NaN;
+  for (const [lon, lat] of coords) {
+    const x = lonToTile(lon, 14), y = latToTile(lat, 14), n = Number.isNaN(px) ? 1 : Math.max(1, Math.ceil(Math.hypot(x - px, y - py) * 2));
+    for (let k = 1; k <= n; k++) { const tx = Math.floor(n === 1 ? x : px + ((x - px) * k) / n), ty = Math.floor(n === 1 ? y : py + ((y - py) * k) / n); for (const a of side) for (const b of side) todo.add(`14/${tx + a}/${ty + b}`); todo.add(`12/${tx >> 2}/${ty >> 2}`); }
+    px = x; py = y;
+    if (todo.size > max) break;
+  }
+  const list = [...todo].slice(0, max);
+  await Promise.all(Array.from({ length: 4 }, async () => { for (let t = list.shift(); t && wanted() && navigator.onLine; t = list.shift()) { const [z, x, y] = t.split('/').map(Number); await tile('full', z, x, y).catch(() => {}); } }));
 }
 /** Český díl končí na hranici; vlastní stažený čtverec má data všude. */
 const czechOnly = (s: Source) => /^cz-/.test(s.pm.source.getKey());
@@ -121,10 +137,10 @@ export function registerProtocols() {
     catch (e) { if (!abort.signal.aborted) console.info((e as Error).message); return { data: new ArrayBuffer(0) }; }
   });
 
-  // Písma: přibalené rozsahy pokrývají latinku, řečtinu a cyrilici, zbytek se tiše vynechá.
+  // Písma: přibalené rozsahy pokrývají latinku, řečtinu a cyrilici. Zbytek (vietnamština, thajština…) mapa po chybě dokreslí písmem telefonu.
   addProtocol('mepfont', async ({ url }) => {
     const [, font, range] = /^mepfont:\/\/([^/]+)\/([\d-]+)$/.exec(url) ?? [];
-    if (!['0-255', '256-511', '512-767', '768-1023', '1024-1279', '8192-8447'].includes(range)) return { data: new ArrayBuffer(0) };
+    if (!['0-255', '256-511', '512-767', '768-1023', '1024-1279', '8192-8447'].includes(range)) throw new Error(`Písmo ${range} nakreslí telefon`);
     const r = await fetch(new URL(`fonts/${decodeURIComponent(font)}-${range}.pbf`, document.baseURI));
     return { data: r.ok ? await r.arrayBuffer() : new ArrayBuffer(0) };
   });

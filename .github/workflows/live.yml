@@ -6,7 +6,7 @@ on:
   schedule:
     - cron: '43 4 * * 3'
   push:
-    paths: [tools/check-live.ts, src/worker/overpass.ts, src/core/weather.ts, .github/workflows/live.yml]
+    paths: [tools/check-live.ts, src/worker/overpass.ts, src/worker/online.ts, src/core/online.ts, src/core/weather.ts, .github/workflows/live.yml]
 
 permissions:
   contents: read

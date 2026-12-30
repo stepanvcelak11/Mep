@@ -10,7 +10,7 @@ import { GLYPH, scrub } from '../map/mapview';
 const PATHS: Record<string, string> = {
   search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5', menu: 'M4 7h16M4 12h16M4 17h16', close: 'M6 6l12 12M18 6L6 18', back: 'M15 5l-7 7 7 7',
   layers: 'M12 4l9 5-9 5-9-5zM3 14l9 5 9-5', locate: 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 2v3M12 19v3M2 12h3M19 12h3', arrow: 'M12 3l7 17-7-4-7 4z',
-  loop: 'M12 4a8 8 0 1 0 8 8M12 4l4-3M12 4l4 3', rec: 'M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12z', swap: 'M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3',
+  undo: 'M8 5L4 9l4 4M4 9h10a5 5 0 0 1 0 10h-4', loop: 'M12 4a8 8 0 1 0 8 8M12 4l4-3M12 4l4 3', rec: 'M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12z', swap: 'M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3',
   plus: 'M12 5v14M5 12h14', share: 'M12 15V4M8 7l4-4 4 4M5 12v8h14v-8', star: 'M12 4l2.5 5.2 5.7.8-4.1 4 1 5.7L12 17l-5.1 2.7 1-5.7-4.1-4 5.7-.8z',
   trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', download: 'M12 4v11M8 11l4 4 4-4M5 20h14', upload: 'M12 16V5M8 9l4-4 4 4M5 20h14', gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
   map: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14', route: 'M6 19a2 2 0 1 0 0-.01M18 5a2 2 0 1 0 0-.01M8 19h7a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h7', eye: GLYPH.viewpoint,

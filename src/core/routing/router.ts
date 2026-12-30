@@ -3,6 +3,7 @@ import type { Dem } from '../dem';
 import { F, Surface } from '../tags';
 import type { Graph, Mode, Snap } from './graph';
 import { buildManeuvers, type Maneuver, type Step } from './maneuvers';
+import { effort } from '../effort';
 import { makeProfile, type Profile, type RouteOptions } from './profiles';
 
 export interface Route {
@@ -182,16 +183,16 @@ export class Router {
   }
 
   /**
-   * Okruh zadané délky: trojúhelníky v různých směrech od startu, už použité cesty se penalizují.
+   * Okruh zadané délky (m), času (s) nebo námahy (výkonové km): trojúhelníky v různých směrech od startu, už použité cesty se penalizují.
    * Vrátí nejlepší návrhy seřazené podle přesnosti délky a malého opakování.
    */
-  loops(start: LonLat, target: number, mode: Mode, o: RouteOptions, seed = 0): Route[] {
-    const p = makeProfile(this.g, mode, o);
+  loops(start: LonLat, target: number, mode: Mode, o: RouteOptions, seed = 0, by: 'length' | 'time' | 'effort' = 'length'): Route[] {
+    const p = makeProfile(this.g, mode, o), pace = mode === 'bike' ? 3.6 / o.bikeSpeed : mode === 'run' ? (o.runPace * 60) / 1000 : 3.6 / o.walkSpeed;
     const s = this.snapAll([start], mode)[0];
     const found: { pieces: Piece[]; score: number; dir: number }[] = [];
     for (let k = 0; k < 8; k++) {
       const dir = k * 45 + seed * 17;
-      let r = target / 3.9;
+      let r = (by === 'time' ? target / pace / 1.15 : by === 'effort' ? (target / effort(mode, 1000, 15)) * 1000 : target) / 3.9;
       let best: { pieces: Piece[]; score: number; dir: number } | null = null;
       for (let it = 0; it < 3; it++) {
         const w = [destination(start[0], start[1], dir - 32, r), destination(start[0], start[1], dir + 32, r)];
@@ -207,12 +208,13 @@ export class Router {
           pieces.push(...leg);
         }
         if (fail) { r *= 0.8; continue; }
-        const used = new Map<number, number>(); let length = 0, again = 0;
-        for (const x of pieces) { const l = (this.g.len[x.d >> 1] / 10) * (x.to - x.from); length += l; if (used.has(x.d >> 1)) again += l; used.set(x.d >> 1, 1); }
-        const err = Math.abs(length - target) / target, score = err * 1.5 + (again / length) * 1.2;
+        const used = new Map<number, number>(); let length = 0, again = 0, up = 0, time = 0;
+        for (const x of pieces) { const l = (this.g.len[x.d >> 1] / 10) * (x.to - x.from); length += l; time += p.time(x.d) * (x.to - x.from); up += (x.d & 1 ? this.g.down : this.g.up)[x.d >> 1] * (x.to - x.from); if (used.has(x.d >> 1)) again += l; used.set(x.d >> 1, 1); }
+        const got = by === 'time' ? time : by === 'effort' ? effort(mode, length, up) : length, steep = Math.min(1, (up / length) * 20);
+        const err = Math.abs(got - target) / target, score = err * 1.5 + (again / length) * 1.2 + (o.goal === 'easy' ? steep : o.goal === 'hard' ? 1 - steep : 0) * 0.8;
         if (!best || score < best.score) best = { pieces, score, dir };
         if (err < 0.05) break;
-        r *= Math.max(0.5, Math.min(1.8, target / length));
+        r *= Math.max(0.5, Math.min(1.8, target / got));
       }
       if (best) found.push(best);
     }

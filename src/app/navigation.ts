@@ -5,8 +5,9 @@ import { matchRoute, timeAt } from '../core/tracker';
 import { call } from './engine';
 import { near } from './format';
 import { askSensors, onFix, startGps } from './gps';
-import { calendarDay, secondsOfDay } from './planner';
+import { calendarDay, canWeb, secondsOfDay } from './planner';
 import { dim, type Fix, follow, gps, nav, panel, say, settings } from './state';
+import { keepAlong } from '../map/protocol';
 import { sayDistance, speak, unlockVoice } from './voice';
 
 let announced = new Set<string>();
@@ -24,6 +25,7 @@ export function startNav(p: Plan, name: string, via: LonLat[] = []) {
   goal = [...via, [end[0], end[1]]];
   nav.value = { plan: p, along: 0, off: 0, offRoute: false, next: p.route.maneuvers[1] ?? p.route.maneuvers[0] ?? null, after: null, toNext: 0, left: p.route.length, eta: Date.now() + p.route.duration * 1000, limit: 0, rerouting: false, arrived: false, name, toward: null };
   panel.value = 'none'; follow.value = 'heading';
+  if (canWeb()) void keepAlong(p.route.coords, p.route.mode === 'car', () => nav.value !== null).catch(() => {});
   if (p.route.maneuvers[0]) speak(p.route.maneuvers[0].text, true);
   if (gps.value) update(gps.value);
 }
@@ -92,7 +94,7 @@ async function reroute(f: Fix) {
     const here: LonLat = [f.lon, f.lat], { options } = settings.value;
     const [p] = n.plan.transit
       ? await call('multimodal', { from: here, to: goal[goal.length - 1], day: calendarDay(Date.now()), time: secondsOfDay(Date.now()), options })
-      : await call('route', { points: [here, ...goal.filter((g, i) => i === goal.length - 1 || !passed(n.plan, g, n.along))], mode: n.plan.route.mode, options, alternatives: 0 });
+      : await call('route', { points: [here, ...goal.filter((g, i) => i === goal.length - 1 || !passed(n.plan, g, n.along))], mode: n.plan.route.mode, options, alternatives: 0, web: canWeb() });
     if (!nav.value) return;
     announced = new Set(); strikes = 0;
     nav.value = { ...nav.value, plan: p, along: 0, off: 0, offRoute: false, rerouting: false };

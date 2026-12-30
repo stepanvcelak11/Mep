@@ -6,6 +6,7 @@ import { calendarEvent, type Period, segmentStarts, summarize, trackDistance, tr
 import { hm, km, mins, MODE, pace, stopwatch } from '../app/format';
 import { exportItem, itemToPlan, patchItem, removeItem, repairTrack, share, unrepairTrack } from '../app/library';
 import { startNav } from '../app/navigation';
+import { LEVEL_NAME, levelOf } from '../core/effort';
 import * as S from '../app/state';
 import { duskOn } from '../core/tracker';
 import type { Route } from '../core/routing/router';
@@ -76,7 +77,7 @@ export function ItemSheet() {
       <Btn icon="trash" aria-label="Smazat" onClick={() => { if (confirm(`Smazat „${i.name}“?`)) { back(); void removeItem(i.id); } }} /></>}>
       <p class="meta">{MODE[i.mode].name}{track ? ` · ${new Date(i.created).toLocaleDateString('cs', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })} ${hm(i.times?.[0] ?? i.created)}` : ''}</p>
       {st ? <Tiles list={[['Vzdálenost', km(st.length)], ['Čas v pohybu', stopwatch(st.moving)], [i.mode === 'run' ? 'Průměrné tempo' : 'Průměr', rate(st.avg, i.mode)], [i.mode === 'run' ? 'Nejvyšší tempo' : 'Nejvíc', rate(st.max, i.mode)], ['Nastoupáno', `${Math.round(i.up)} m`], ['Zastávky', st.paused < 60 ? 'žádné' : mins(st.paused)]]} />
-        : <Tiles list={[['Vzdálenost', km(i.length)], ...(p || i.duration ? [['Zabere', mins(p?.route.duration ?? i.duration!)] as [string, string]] : []), ...(i.up ? [['Stoupání', `${i.up} m`] as [string, string]] : [])]} />}
+        : <Tiles list={[['Vzdálenost', km(i.length)], ...(p || i.duration ? [['Zabere', mins(p?.route.duration ?? i.duration!)] as [string, string]] : []), ...(i.up ? [['Stoupání', `${i.up} m`] as [string, string]] : []), ...(levelOf(i.mode, i.length, i.up) ? [['Obtížnost', LEVEL_NAME[levelOf(i.mode, i.length, i.up)!]] as [string, string]] : [])]} />}
 
       {gaps.length > 0 && <div class="note"><p>{gaps.length === 1 ? 'Jednou telefon' : `${gaps.length}× telefon`} přestal posílat polohu, celkem na {mins(gaps.reduce((t, g) => t + g.time, 0))}. V mapě je tam rovná čára.</p>
         <button type="button" class="link" disabled={busy} onClick={() => { setBusy(true); void repairTrack(i).finally(() => setBusy(false)); }}>{busy ? 'Hledám cestu…' : 'Doplnit podle mapy'}</button></div>}

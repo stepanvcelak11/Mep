@@ -1,7 +1,9 @@
 import { effect } from '@preact/signals';
 import type { LonLat } from '../core/geo';
+import { LEVEL_EFFORT } from '../core/effort';
 import type { Plan } from '../core/plan';
 import { call } from './engine';
+import { online } from './state';
 import { departAt, gps, mode, type Place, packs, panel, planBusy, planError, planIndex, plans, set, settings, stops, transitState } from './state';
 
 export const calendarDay = (ms: number) => { const d = new Date(ms); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
@@ -17,6 +19,9 @@ export function resolved(): LonLat[] | null {
   return out.length > 1 ? out : null;
 }
 
+/** Smí trasu spočítat server, když mapa v telefonu není? */
+export const canWeb = () => online.value && settings.value.webMap;
+
 let token = 0;
 export async function compute() {
   const pts = resolved(), my = ++token;
@@ -27,9 +32,9 @@ export async function compute() {
     const state = m === 'foot' ? await call('transitStatus', { points: pts, day: calendarDay(at) }) : 'none';
     if (my !== token) return;
     transitState.value = state;
-    const res: Plan[] = m === 'foot' && settings.value.withTransit && state === 'ok' && pts.length === 2
-      ? await call('multimodal', { from: pts[0], to: pts[1], day: calendarDay(at), time: secondsOfDay(at), options })
-      : await call('route', { points: pts, mode: m, options, alternatives: pts.length === 2 ? 2 : 0 });
+    const draw = panel.peek() === 'draw', res: Plan[] = m === 'foot' && settings.value.withTransit && state === 'ok' && pts.length === 2
+      ? await call('multimodal', { from: pts[0], to: pts[1], day: calendarDay(at), time: secondsOfDay(at), options }).catch((e) => { if (!canWeb()) throw e; return call('route', { points: pts, mode: m, options, alternatives: 2, web: true }); })
+      : await call('route', { points: pts, mode: m, options, alternatives: pts.length === 2 && !draw ? 2 : 0, web: canWeb() });
     if (my !== token) return;
     plans.value = res; planIndex.value = 0;
   } catch (e) { if (my === token) { plans.value = []; planError.value = (e as Error).message; } }
@@ -41,8 +46,8 @@ let timer = 0;
 let waiting = false;
 effect(() => {
   void stops.value; void mode.value; void settings.value.options; void settings.value.withTransit; void departAt.value; void packs.value;
-  if (panel.value !== 'plan') return;
-  clearTimeout(timer); timer = window.setTimeout(() => void compute(), 120);
+  if (panel.value !== 'plan' && panel.value !== 'draw') return;
+  clearTimeout(timer); timer = window.setTimeout(() => void compute(), panel.peek() === 'draw' ? 250 : 120);
 });
 effect(() => { const g = !!gps.value; if (g && !waiting && panel.peek() === 'plan' && !plans.peek().length) void compute(); waiting = g; });
 
@@ -58,7 +63,8 @@ export async function findLoops(start: LonLat, seed: number) {
   try {
     const m = mode.value === 'car' ? 'run' : mode.value;
     if (m !== mode.value) set({ mode: m });
-    const res = await call('loops', { start, length: settings.value.loopKm * 1000, mode: m, options: settings.value.options, seed });
+    const s = settings.value, target = { length: s.loopKm * 1000, time: s.loopMin * 60, effort: LEVEL_EFFORT[s.loopLevel] }[s.loopBy];
+    const res = await call('loops', { start, target, by: s.loopBy, mode: m, options: { ...s.options, goal: s.loopGoal }, seed });
     if (my === token) { plans.value = res; planIndex.value = 0; }
   } catch (e) { if (my === token) planError.value = (e as Error).message; }
   finally { if (my === token) planBusy.value = false; }

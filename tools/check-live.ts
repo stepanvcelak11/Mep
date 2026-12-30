@@ -9,6 +9,9 @@ import { cellKey, parseForecast, requestUrl } from '../src/core/weather';
 import { parseGtfs } from '../src/core/transit/gtfs';
 import { type RideLeg, Transit } from '../src/core/transit/raptor';
 import { fetchOverpass } from '../src/worker/overpass';
+import { photonHits } from '../src/worker/online';
+import { plansFrom, VALHALLA, valhallaRequest, type VResponse } from '../src/core/online';
+import { DEFAULT_OPTIONS } from '../src/core/routing/profiles';
 
 // Overpass odmítá klienty, kteří se nepředstaví; prohlížeč to dělá sám.
 const plain = globalThis.fetch;
@@ -26,7 +29,7 @@ await check('Stáhnout okolí (Brno, 8 km)', async () => {
   if (pack.byteLength < 300000) throw new Error(`Mapa je podezřele malá: ${pack.byteLength} B`);
   return `staženo ${(bytes / 1e6).toFixed(1)} MB, mapa ${(pack.byteLength / 1e6).toFixed(1)} MB`;
 });
-for (const [place, lon, lat] of [['vesnice Sankt Gilgen', 13.364, 47.767], ['Paříž', 2.3522, 48.8566]] as const) await check(`Podrobná Evropa online (${place})`, async () => {
+for (const [place, lon, lat] of [['vesnice Sankt Gilgen', 13.364, 47.767], ['Paříž', 2.3522, 48.8566], ['Tokio', 139.7006, 35.6896], ['Nairobi', 36.8219, -1.2921]] as const) await check(`Podrobná mapa online (${place})`, async () => {
   const j = await fetch('https://tiles.openfreemap.org/planet', { headers: { Origin: 'https://example.org' } });
   if (!j.ok || !j.headers.get('access-control-allow-origin')) throw new Error(`HTTP ${j.status}, CORS ${j.headers.get('access-control-allow-origin')}`);
   const x = Math.floor(lonToTile(lon, 14)), y = Math.floor(latToTile(lat, 14)), url = ((await j.json()) as { tiles: string[] }).tiles[0].replace('{z}', '14').replace('{x}', `${x}`).replace('{y}', `${y}`);
@@ -38,6 +41,21 @@ for (const [place, lon, lat] of [['vesnice Sankt Gilgen', 13.364, 47.767], ['Pa�
   const houses = Array.from({ length: l.building?.length ?? 0 }, (_, i) => l.building.feature(i).loadGeometry().length).reduce((a, b) => a + b, 0);
   if (!(houses > 20) || !(l.road?.length > 20) || !names.length) throw new Error(`Chybí domy nebo ulice: ${got}`);
   return `${(raw.length / 1e3).toFixed(0)} kB, ${houses} domů: ${got}; ${names.join(', ')}`;
+});
+for (const [name, mode, pts] of [['Tokio pěšky', 'foot', [[139.7006, 35.6896], [139.7454, 35.6586]]], ['Sydney autem', 'car', [[151.2093, -33.8688], [150.3120, -33.7125]]], ['New York na kole', 'bike', [[-73.9857, 40.7484], [-73.9690, 40.7850]]]] as const) await check(`Trasa z internetu (${name})`, async () => {
+  const r = await fetch(VALHALLA, { method: 'POST', headers: { Origin: 'https://example.org' }, body: JSON.stringify(valhallaRequest(pts.map((p) => [p[0], p[1]] as [number, number]), mode, DEFAULT_OPTIONS, 2)) }), j = (await r.json()) as VResponse;
+  if (!r.ok) throw new Error(`HTTP ${r.status}: ${JSON.stringify(j).slice(0, 300)}`);
+  if (!r.headers.get('access-control-allow-origin')) throw new Error('Chybí CORS');
+  const plans = plansFrom(j, mode, null), q = plans[0].route, air = distance(...(pts[0] as unknown as [number, number]), ...(pts[1] as unknown as [number, number]));
+  if (q.length < air || q.length > air * 2.5 || q.maneuvers.length < 4 || q.time.some((t, i) => t === undefined || (i && t < q.time[i - 1] - 0.01))) throw new Error(`Podezřelá trasa: ${q.length} m, ${q.maneuvers.length} pokynů`);
+  return `${plans.length}× ${(q.length / 1000).toFixed(1)} km, ${Math.round(q.duration / 60)} min; ${q.maneuvers.slice(0, 5).map((m) => `${Math.round(m.at)} m ${m.text}`).join(' | ')}; druhy ${[...new Set(j.trip!.legs.flatMap((l) => l.maneuvers.map((m) => m.type)))].join(',')}`;
+});
+await check('Hledání na internetu (Photon)', async () => {
+  const r = await fetch('https://photon.komoot.io/api/?q=Shibuya%20Station&limit=5&lon=139.7&lat=35.7', { headers: { Origin: 'https://example.org' } });
+  if (!r.ok || !r.headers.get('access-control-allow-origin')) throw new Error(`HTTP ${r.status}, CORS ${r.headers.get('access-control-allow-origin')}`);
+  const h = photonHits((await r.json()) as never, [139.7, 35.7]);
+  if (!h.length || h[0].dist! > 20000) throw new Error(JSON.stringify(h).slice(0, 200));
+  return h.map((x) => `${x.name} (${x.kind}, ${x.context})`).join('; ');
 });
 await check('Výšky (AWS)', async () => { const r = await fetch('https://s3.amazonaws.com/elevation-tiles-prod/terrarium/12/2236/1405.png', { headers: { Origin: 'https://example.org' } }); if (!r.ok || !r.headers.get('access-control-allow-origin')) throw new Error(`HTTP ${r.status}, CORS ${r.headers.get('access-control-allow-origin')}`); return `${(await r.arrayBuffer()).byteLength} B`; });
 await check('Počasí (Open-Meteo)', async () => {

@@ -9,7 +9,7 @@ export interface Maneuver { turn: Turn; at: number; index: number; text: string;
 
 export interface Step { d: number; /** index prvního bodu */ start: number; /** metr trasy */ at: number }
 
-const TEXT: Record<Turn, string> = {
+export const TEXT: Record<Turn, string> = {
   depart: 'Vyrazte', straight: 'Pokračujte rovně', 'slight-left': 'Držte se vlevo', 'slight-right': 'Držte se vpravo', left: 'Odbočte vlevo', right: 'Odbočte vpravo',
   'sharp-left': 'Odbočte ostře vlevo', 'sharp-right': 'Odbočte ostře vpravo', uturn: 'Otočte se', roundabout: 'Na kruhovém objezdu', exit: 'Sjeďte', arrive: 'Jste v cíli',
   board: 'Nastupte', alight: 'Vystupte',

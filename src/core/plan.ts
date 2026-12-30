@@ -11,6 +11,8 @@ export interface Plan {
   transit?: { journey: Journey; segments: Segment[]; day: number };
   /** Upozornění k trase, např. chybějící podrobná mapa u cíle. */
   notice?: string;
+  /** Spočítal ji server na internetu, v telefonu tu mapa není. */
+  web?: boolean;
   /** Úseky trasy (v metrech), kde uživatel jede – tam se nehlídá sejití z trasy. */
   rides?: [number, number][];
 }

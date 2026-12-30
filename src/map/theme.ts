@@ -1,3 +1,5 @@
+import { isHex, mix, readable } from '../core/color';
+
 export type ThemeName = 'day' | 'night' | 'sun';
 
 export interface Palette {
@@ -8,6 +10,19 @@ export interface Palette {
   track: string; path: string; cycle: string; rail: string;
   text: string; textSoft: string; halo: string; waterText: string;
 }
+
+/** Barvy mapy, které si může uživatel změnit. */
+export const MAP_COLORS = { ground: 'Podklad', forest: 'Les', grass: 'Louky a pole', water: 'Voda', building: 'Domy', road: 'Ulice', main: 'Hlavní silnice', path: 'Pěšiny', cycle: 'Cyklostezky', text: 'Popisky' } as const;
+export type MapColor = keyof typeof MAP_COLORS;
+export interface MapLook { colors: Partial<Record<MapColor, string>>; /** násobek tloušťky cest a velikosti popisků */ ways: number; text: number }
+export const PLAIN_MAP: MapLook = { colors: {}, ways: 1, text: 1 };
+export const MAP_PRESETS: { name: string; colors: MapLook['colors'] }[] = [
+  { name: 'Mep', colors: {} },
+  { name: 'Turistická', colors: { ground: '#fbf8e8', forest: '#b7d7a2', grass: '#e6f0c4', water: '#86bfe4', building: '#c9a98a', path: '#6f4a28', cycle: '#8a3f9b' } },
+  { name: 'Papírová', colors: { ground: '#f6efdf', forest: '#d3dab2', grass: '#eae6c6', water: '#a9c9cf', building: '#cdb798', road: '#fffaf0', main: '#e2b673', path: '#8a6a45', text: '#43382a' } },
+  { name: 'Šedá', colors: { ground: '#f5f5f4', forest: '#e2e7e1', grass: '#eeefec', water: '#c9d6de', building: '#d5d5d4', road: '#ffffff', main: '#c4c8cb', path: '#7a7f82', cycle: '#5d7a86', text: '#33383b' } },
+  { name: 'Sytá', colors: { ground: '#fffdf4', forest: '#9ccc7c', grass: '#d8eeb0', water: '#5cade6', building: '#dfae84', main: '#ffb02e', path: '#80461b', cycle: '#00855a' } },
+];
 
 export const PALETTE: Record<ThemeName, Palette> = {
   day: {
@@ -33,3 +48,22 @@ export const PALETTE: Record<ThemeName, Palette> = {
     text: '#000000', textSoft: '#000000', halo: '#ffffff', waterText: '#00427a',
   },
 };
+
+/** Vlastní barvy do palety. V noci jen jemně, ať mapa neoslní; na slunci vůbec, tam jde o čitelnost. */
+export function withColors(p: Palette, theme: ThemeName, colors: MapLook['colors']): Palette {
+  if (theme === 'sun' || !Object.keys(colors).length) return p;
+  const night = theme === 'night', out = { ...p };
+  const put = (key: MapColor, fields: (keyof Palette)[], dim: number) => { const c = colors[key]; if (isHex(c)) for (const f of fields) out[f] = night ? mix(p[f], c, dim) : c; };
+  put('ground', ['ground', 'base'], 0.05); put('forest', ['forest'], 0.12); put('grass', ['grass', 'wetland'], 0.08); put('water', ['water', 'sea'], 0.18);
+  put('building', ['building'], 0.2); put('road', ['road', 'pathRoad'], 0.2); put('main', ['motorway', 'trunk', 'primary', 'secondary'], 0.35);
+  put('path', ['path', 'track'], 0.5); put('cycle', ['cycle'], 0.5);
+  if (night) return out;
+  if (isHex(colors.forest)) out.park = mix(colors.forest, out.ground, 0.25);
+  if (isHex(colors.water)) out.stream = mix(colors.water, '#0b3a55', 0.3);
+  if (isHex(colors.water)) out.waterText = readable(colors.water, p.halo, 4.5);
+  if (isHex(colors.building)) out.buildingEdge = mix(colors.building, '#000000', 0.2);
+  if (isHex(colors.main)) { out.trunk = mix(colors.main, '#ffffff', 0.15); out.primary = mix(colors.main, '#ffffff', 0.35); out.secondary = mix(colors.main, '#ffffff', 0.6); }
+  if (isHex(colors.ground)) out.urban = mix(colors.ground, '#8a8178', 0.1);
+  if (isHex(colors.text)) { out.text = readable(colors.text, p.halo, 4.5); out.textSoft = readable(mix(colors.text, '#ffffff', 0.25), p.halo, 4.5); }
+  return out;
+}

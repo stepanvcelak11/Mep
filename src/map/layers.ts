@@ -14,6 +14,8 @@ export const LAYER_DEFS = {
   limits: { label: 'Rychlostní limity', modes: ['car'] },
   fuel: { label: 'Čerpací a nabíjecí stanice', modes: ['car'] },
   parking: { label: 'Parkoviště', modes: ['car'] },
+  buildings: { label: 'Domy', modes: ['foot', 'run', 'bike', 'car'] },
+  numbers: { label: 'Čísla popisná', modes: ['foot', 'run', 'bike', 'car'] },
   health: { label: 'Nemocnice a lékárny', modes: [] },
 } as const satisfies Record<string, { label: string; modes: readonly Mode[] }>;
 

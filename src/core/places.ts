@@ -14,6 +14,18 @@ export function encodePlaces(rows: PlaceRow[]): string {
   }).join('\n\n');
 }
 
+export function readPlaces(text: string): PlaceRow[] {
+  return text.split('\n\n').flatMap((part, i) => {
+    let x = 0, y = 0;
+    return part.split('\n').flatMap((line): PlaceRow[] => {
+      const [name, dx, dy, local] = line.split('\t');
+      if (!dy) return [];
+      x += +dx; y += +dy;
+      return [{ kind: KINDS[i], name, lon: x / 1000, lat: y / 1000, local: local || undefined }];
+    });
+  });
+}
+
 export function decodePlaces(text: string): SearchIndex {
   const d = { k: [] as string[], n: [] as string[], c: [] as number[], x: [] as number[], y: [] as number[], cities: [''], a: {}, o: {} as Record<number, string> };
   text.split('\n\n').forEach((part, i) => {

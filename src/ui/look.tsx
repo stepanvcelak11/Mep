@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import * as S from '../app/state';
+import { MAP_COLORS, MAP_PRESETS, type MapColor, PALETTE, PLAIN_MAP } from '../map/theme';
 import { PUCKS, puckSvg } from '../map/puck';
 import { Btn, Seg, Sheet, Slider, Switch } from './bits';
 
@@ -66,6 +67,26 @@ export function LookSheet() {
       <Switch label="Podbarvit panely" hint="jemný nádech zvolené barvy" on={look.tint} set={(tint) => S.setLook({ tint })} />
       <Switch label="Větší písmo" on={look.big} set={(big) => S.setLook({ big })} />
       <div class="row"><Btn icon="refresh" onClick={() => { S.set({ look: base, puck: dot }); setOwn(dot.emoji); }}>Vrátit původní vzhled</Btn></div>
+    </Sheet>
+  );
+}
+
+/** Barvy a velikosti samotné mapy. Panel je nízký, aby bylo hned vidět, co změna udělala. */
+export function MapLookSheet() {
+  const m = S.settings.value.mapLook, t = S.theme.value, day = PALETTE.day;
+  const base: Record<MapColor, string> = { ground: day.ground, forest: day.forest, grass: day.grass, water: day.water, building: day.building, road: day.road, main: day.primary, path: day.path, cycle: day.cycle, text: day.text };
+  const same = (c: typeof m.colors) => JSON.stringify(Object.entries(c).sort()) === JSON.stringify(Object.entries(m.colors).sort());
+  return (
+    <Sheet title="Barvy mapy" back={() => { S.panel.value = 'layers'; }}>
+      <div class="presets maps" role="radiogroup" aria-label="Styl mapy">{MAP_PRESETS.map((q) => { const c = { ...base, ...q.colors }; return (
+        <button type="button" role="radio" aria-checked={same(q.colors)} key={q.name} onClick={() => S.setMapLook({ colors: q.colors })}>
+          <svg viewBox="0 0 64 48" aria-hidden="true"><rect width="64" height="48" fill={c.ground} /><path d="M0 0h30L18 26 0 30z" fill={c.forest} /><path d="M64 30v18H34z" fill={c.water} /><path d="M40 8h10v8H40zM40 19h7v6h-7z" fill={c.building} /><path d="M0 40L64 14" stroke={c.main} stroke-width="5" /><path d="M8 4c10 12 12 22 22 40" stroke={c.path} stroke-width="2" stroke-dasharray="4 2" fill="none" /></svg>{q.name}</button>); })}</div>
+      {t !== 'day' && <p class="meta">{t === 'night' ? 'Teď je noční vzhled, barvy se v něm projeví jen jemně.' : 'Vzhled na slunce má pevné barvy, ať je mapa čitelná.'} <button type="button" class="link" onClick={() => S.set({ theme: 'day' })}>Přepnout na den</button></p>}
+      <div class="colors">{(Object.keys(MAP_COLORS) as MapColor[]).map((k) => <label key={k}><input type="color" value={m.colors[k] ?? base[k]} onInput={(e) => S.setMapLook({ colors: { ...S.settings.value.mapLook.colors, [k]: e.currentTarget.value } })} />{MAP_COLORS[k]}</label>)}</div>
+      <Slider label="Tloušťka cest" value={m.ways} min={0.6} max={2} step={0.1} show={`${Math.round(m.ways * 100)} %`} set={(ways) => S.setMapLook({ ways })} />
+      <Slider label="Velikost popisků" value={m.text} min={0.8} max={1.8} step={0.1} show={`${Math.round(m.text * 100)} %`} set={(text) => S.setMapLook({ text })} />
+      <Switch label="Zvýraznit cesty pro režim" hint="pěšiny pro chůzi, cyklostezky pro kolo, dálnice pro auto" on={S.settings.value.look.ways} set={(ways) => S.setLook({ ways })} />
+      <div class="row"><Btn icon="refresh" onClick={() => S.set({ mapLook: PLAIN_MAP })}>Vrátit původní mapu</Btn></div>
     </Sheet>
   );
 }

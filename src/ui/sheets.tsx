@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Plan } from '../core/plan';
 import { vehicleName } from '../core/plan';
 import type { Mode } from '../core/routing/graph';
+import type { Goal } from '../core/routing/profiles';
 import { parseCoords } from '../core/coords';
 import { KIND_LABEL, NEARBY, type SearchHit } from '../core/search';
 import { bboxArea, bboxAround, bboxContains, distance, inBBox } from '../core/geo';
@@ -14,6 +15,9 @@ import { buildArea, cellAt, cells, cellsAround, downloadMany, downloadPack, isCe
 import { inCzechia } from '../map/protocol';
 import { clearPlan, findLoops, ME, planFrom, planTo, resolved, setStop } from '../app/planner';
 import { clearStand, corrected, standHere, startGps } from '../app/gps';
+import { startDraw } from './draw';
+import { levelText } from './level';
+import { effort, type Level, LEVEL_NAME, levelOf } from '../core/effort';
 import { DuskNote, openItem, whenText } from './trips';
 import { WxNote } from './wx';
 import { startRec, stopRec } from '../app/recorder';
@@ -47,6 +51,11 @@ export function Search() {
     return () => clearTimeout(t);
   }, [q]);
   const target = S.searchFor.value;
+  const [web, setWeb] = useState('');
+  const onWeb = () => {
+    const my = ++last.current; setBusy(true); setWeb(q); input.current?.blur();
+    call('webSearch', { q, near: S.nearHere() }).then((r) => { if (my === last.current) { setHits(r); if (!r.length) S.say('Ani na internetu se nic nenašlo.'); } }, (e: Error) => { if (my === last.current) S.say(e.message); }).finally(() => { if (my === last.current) setBusy(false); });
+  };
   const [kind, setKind] = useState<string | null>(null);
   const show = (k: string | null) => {
     setKind(k); if (!k) { setHits([]); return; }
@@ -62,9 +71,10 @@ export function Search() {
   };
   const fold = q.trim().toLowerCase(), saved = S.points.value.filter((p) => !fold || p.name.toLowerCase().includes(fold));
   const noMaps = S.packsLoaded.value && !S.packs.value.some((p) => p.header.kind === 'map');
+  const offer = S.online.value && S.settings.value.webMap && q.trim().length > 2 && web !== q && !parseCoords(q) && !/https?:/.test(q);
   return (
     <div class="search" role="dialog" aria-label="Hledání">
-      <form onSubmit={(e) => { e.preventDefault(); if (hits[0]) choose(hits[0], hits[0]); }}>
+      <form onSubmit={(e) => { e.preventDefault(); if (hits[0]) choose(hits[0], hits[0]); else if (offer) onWeb(); }}>
         <button type="button" class="ghost" aria-label="Zpět" onClick={() => { S.panel.value = target >= 0 ? 'plan' : 'none'; }}><Icon n="back" /></button>
         <input id="q" ref={input} type="search" enterkeyhint="search" autocomplete="off" placeholder={target === 0 ? 'Odkud?' : 'Místo, ulice a číslo, souřadnice'} value={q} onInput={(e) => { setKind(null); setQ(e.currentTarget.value); }} />
       </form>
@@ -76,9 +86,10 @@ export function Search() {
         {(kind ? [] : saved).filter((p) => q || !p.role).slice(0, 5).map((p) => <li key={p.id}><button type="button" onClick={() => choose(p)}><Icon n="star" /><span>{p.name}<small>Uložený bod</small></span></button></li>)}
         {(q.trim().length < 2 && !kind ? S.recent.value : hits).map((h) => <li key={`${h.name}${h.lon}`}><button type="button" onClick={() => choose(h, h)}><Icon n={ICON[h.kind] ?? 'pin'} /><span>{h.name}<small>{[h.kind !== 'saved' && h.name !== KIND_LABEL[h.kind] && !kind && KIND_LABEL[h.kind], h.context !== h.name && h.context, h.away && 'mapa není stažená'].filter(Boolean).join(', ')}</small></span>{h.dist !== undefined && <em>{km(distance(...from, h.lon, h.lat))}</em>}</button></li>)}
       </ul>
+      {offer && !kind && <div class="row"><Btn icon="search" onClick={onWeb}>Hledat „{q.trim()}“ na internetu</Btn></div>}
       {kind && !hits.length && !busy && <div class="empty"><p>{noMaps ? 'Zatím nemáš staženou žádnou mapu.' : `${NEARBY[kind].label}: do 30 km ve stažených podrobných mapách nic není.`}</p>{noMaps && <Btn class="primary" icon="download" onClick={go('maps')}>Stáhnout mapu</Btn>}</div>}
       {q.trim().length > 1 && !hits.length && !busy && !saved.length && (noMaps
-        ? <div class="empty"><p>Bez stažené mapy se dají najít jen města a obce. Ulice a místa přibydou s mapou.</p><Btn class="primary" icon="download" onClick={go('maps')}>Stáhnout mapu</Btn></div>
+        ? <div class="empty"><p>Bez stažené mapy se v telefonu dají najít jen města a obce. Ulice a místa přibydou s mapou.</p><Btn class="primary" icon="download" onClick={go('maps')}>Stáhnout mapu</Btn></div>
         : /https?:/.test(q) ? <div class="empty"><p>V tomhle odkazu souřadnice nejsou. Zkrácené odkazy nejdřív otevři a zkopíruj celou adresu.</p></div>
         : <div class="empty"><p>„{q}“ ve stažených mapách není. Zkus kratší název, nebo stáhni oblast, kde to leží.</p></div>)}
     </div>
@@ -125,7 +136,7 @@ function PlanCard({ p, i }: { p: Plan; i: number }) {
     <button type="button" class="card" role="radio" aria-checked={on} onClick={() => { S.planIndex.value = i; fit(p.route.coords); }}>
       <strong>{mins(r.duration)}</strong>
       {t ? <span class="lines">{lines.map((l) => <b style={{ background: /^[0-9a-f]{6}$/i.test(l.color) && !/^f{6}$/i.test(l.color) ? `#${l.color}` : undefined }}>{l.line}</b>)}</span> : <span>{km(r.length)}</span>}
-      <small>{t ? <>{dayTime(t.journey.dep)}–{dayTime(t.journey.arr)}<br />pěšky {km(foot)}</> : <>{S.mode.value === 'foot' && S.plans.value.some((q) => q.transit) ? 'jen pěšky' : r.hasElevation ? `↗ ${Math.round(r.up)} m` : ''}{r.mode !== 'car' && soft > 10 ? <><br />{soft} % mimo asfalt</> : null}</>}</small>
+      <small>{t ? <>{dayTime(t.journey.dep)}–{dayTime(t.journey.arr)}<br />pěšky {km(foot)}</> : <>{S.mode.value === 'foot' && S.plans.value.some((q) => q.transit) ? 'jen pěšky' : r.hasElevation ? `↗ ${Math.round(r.up)} m` : ''}{!t && r.hasElevation && levelText(levelOf(r.mode, r.length, r.up))}{r.mode !== 'car' && soft > 10 ? <><br />{soft} % mimo asfalt</> : null}</>}</small>
     </button>
   );
 }
@@ -155,6 +166,7 @@ function PlanActions({ name }: { name: string }) {
 export function PlanSheet() {
   const st = S.stops.value, p = S.plan.value, foot = S.mode.value === 'foot', o = S.settings.value.options, tr = S.transitState.value;
   const [more, setMore] = useState(false), [when, setWhen] = useState(!!S.departAt.value);
+  const goal: Goal = S.mode.value === 'car' && o.goal !== 'short' ? 'best' : o.goal ?? 'best';
   const labels = ['Odkud', 'Kam'], end = st[st.length - 1];
   const missing = S.planError.value && /mapu|oblast/.test(S.planError.value);
   const at = missing ? resolved() : null, need = at && neededFor(at, S.mode.value === 'car');
@@ -162,7 +174,7 @@ export function PlanSheet() {
   return (
     <Sheet title="Trasa" onClose={() => { clearPlan(); S.panel.value = 'none'; }} foot={p ? <PlanActions name={end ? `${st[0]?.label ?? ''} – ${end.label}` : 'Trasa'} /> : undefined}>
       <div class="stops">
-        {st.map((s, i) => (
+        {st.map((s, i) => st.length > 6 && i > 0 && i < st.length - 1 ? (i === 1 ? <div class="stop" key="via"><i /><button type="button" onClick={startDraw}>Přes {st.length - 2} bodů v mapě</button></div> : null) : (
           <div class="stop" key={i}>
             <i class={i === 0 ? 'a' : i === st.length - 1 ? 'b' : ''} />
             <button type="button" class={s ? '' : 'none'} onClick={() => { S.searchFor.value = i; S.panel.value = 'search'; }}>{s?.label ?? (i === 0 ? labels[0] : i === st.length - 1 ? labels[1] : 'Přes')}</button>
@@ -175,32 +187,42 @@ export function PlanSheet() {
         </div>
       </div>
       <ModeBar />
-      {foot && st.length === 2 && <div class="transit">
-        <Switch label="Zahrnout MHD" on={S.settings.value.withTransit && tr === 'ok'} disabled={tr !== 'ok'} set={(v) => S.set({ withTransit: v })}
-          hint={tr === 'ok' ? 'když je rychlejší než jít pěšky' : tr === 'expired' ? 'jízdní řád pro tento den už neplatí' : 'pro toto místo nemáš jízdní řády'} />
-        {tr === 'ok' && S.settings.value.withTransit && !when && <button type="button" class="link" onClick={() => setWhen(true)}>Odchod: {S.departAt.value ? hm(S.departAt.value) : 'teď'}</button>}
-        {tr === 'ok' && S.settings.value.withTransit && when && <label class="when"><span>Odchod</span>
-          <input type="datetime-local" value={local(S.departAt.value ?? S.clock.value)} onChange={(e) => { const v = Date.parse(e.currentTarget.value); S.departAt.value = Number.isFinite(v) ? v : null; }} />
-          <button type="button" class="link" onClick={() => { S.departAt.value = null; setWhen(false); }}>Teď</button></label>}
-        {tr !== 'ok' && <button type="button" class="link" onClick={go('maps')}>Nahrát jízdní řády</button>}
-      </div>}
+      <Seg label="Jaká má trasa být" value={goal} options={S.mode.value === 'car' ? [['best', 'Nejrychlejší'], ['short', 'Nejkratší']] : [['best', 'Vyvážená'], ['short', 'Nejkratší'], ['easy', 'Nejlehčí'], ['hard', 'Kopce']]} set={(v) => S.setOption({ goal: v })} />
       {S.planBusy.value && !p && <div class="busy" role="status">Hledám trasu…</div>}
       {S.planError.value && <div class="empty"><p>{S.planError.value}</p>{missing && (need && S.online.value ? <Btn class="primary" icon="download" disabled={!!S.job.value} onClick={() => void downloadMany(need, 'Mapa pro trasu')}>{S.job.value ? `${S.job.value.label} ${Math.round((S.job.value.fraction ?? 0) * 100)} %` : `Stáhnout mapu pro trasu (${mb(need.reduce((a, e) => a + e.size, 0))})`}</Btn> : <Btn icon="download" onClick={go('maps')}>Offline mapy</Btn>)}</div>}
       {p && <>
         <WxNote bad />
         <div class={`cards ${S.planBusy.value ? 'stale' : ''}`} role="radiogroup" aria-label="Návrhy tras">{S.plans.value.map((q, i) => <PlanCard key={i} p={q} i={i} />)}</div>
         {p.notice && <p class="note">{p.notice}</p>}
+        {p.web && <WebNote />}
         <WxNote bad={false} />
         <DuskNote route={p.route} at={S.departAt.value ?? S.clock.value} />
         {p.transit ? <TransitSteps p={p} /> : <Elevation route={p.route} />}
         {S.gps.value && !p.transit && <p class="meta">Příjezd kolem {hm(S.clock.value + p.route.duration * 1000)}</p>}
       </>}
-      <button type="button" class="link" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Skrýt předvolby' : 'Předvolby trasy'}</button>
+      {foot && st.length === 2 && tr !== 'none' && <div class="transit">
+        <Switch label="Zahrnout MHD" on={S.settings.value.withTransit && tr === 'ok'} disabled={tr !== 'ok'} set={(v) => S.set({ withTransit: v })}
+          hint={tr === 'ok' ? 'když je rychlejší než jít pěšky' : 'jízdní řád pro tento den už neplatí'} />
+        {tr === 'ok' && S.settings.value.withTransit && !when && <button type="button" class="link" onClick={() => setWhen(true)}>Odchod: {S.departAt.value ? hm(S.departAt.value) : 'teď'}</button>}
+        {tr === 'ok' && S.settings.value.withTransit && when && <label class="when"><span>Odchod</span>
+          <input type="datetime-local" value={local(S.departAt.value ?? S.clock.value)} onChange={(e) => { const v = Date.parse(e.currentTarget.value); S.departAt.value = Number.isFinite(v) ? v : null; }} />
+          <button type="button" class="link" onClick={() => { S.departAt.value = null; setWhen(false); }}>Teď</button></label>}
+        {tr !== 'ok' && <button type="button" class="link" onClick={go('maps')}>Nahrát jízdní řády</button>}
+      </div>}
+      <div class="links"><button type="button" class="link" onClick={startDraw}>{st.filter(Boolean).length > 1 ? 'Upravit klepáním do mapy' : 'Nakreslit klepáním do mapy'}</button><button type="button" class="link" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Skrýt předvolby' : 'Předvolby trasy'}</button>{foot && tr === 'none' && st.length === 2 && <button type="button" class="link" onClick={go('maps')}>Přidat MHD</button>}</div>
       {more && <Prefs />}
       {!p && !S.planBusy.value && !S.planError.value && <p class="meta">Cíl vybereš hledáním, nebo klepnutím do mapy.</p>}
       {o.preferLit && S.mode.value !== 'car' && <p class="meta">Dávám přednost osvětleným ulicím.</p>}
     </Sheet>
   );
+}
+
+/** Trasu spočítal server. Vést podle ní jde i bez signálu, ale nová se bez mapy nenajde. */
+function WebNote() {
+  const at = resolved(), need = at && neededFor(at, S.mode.value === 'car'), end = S.stops.value[S.stops.value.length - 1];
+  return <div class="note"><p>Trasa je z internetu, mapu tu staženou nemáš. Bez signálu tě navede dál, jen se nepřepočítá, když sejdeš.</p>
+    {need ? <Btn icon="download" disabled={!!S.job.value} onClick={() => void downloadMany(need, 'Mapa pro trasu')}>{S.job.value ? `${S.job.value.label} ${Math.round((S.job.value.fraction ?? 0) * 100)} %` : `Stáhnout mapu pro trasu (${mb(need.reduce((a, e) => a + e.size, 0))})`}</Btn>
+      : end && <button type="button" class="link" onClick={() => { areaAt.value = end.me && S.gps.value ? [S.gps.value.lon, S.gps.value.lat] : [end.lon, end.lat]; S.panel.value = 'maps'; }}>Stáhnout mapu cíle</button>}</div>;
 }
 
 function Prefs() {
@@ -212,18 +234,22 @@ function Prefs() {
 
 export function LoopSheet() {
   const [seed, setSeed] = useState(0), [more, setMore] = useState(false);
-  const p = S.plan.value, L = S.settings.value.loopKm, max = S.mode.value === 'bike' ? 80 : 30;
-  const run = (s: number) => {
-    setSeed(s);
+  const p = S.plan.value, s = S.settings.value, L = s.loopKm, max = S.mode.value === 'bike' ? 80 : 30;
+  const run = (k: number) => {
+    setSeed(k);
     const g = S.gps.value, at = g ? ([g.lon, g.lat] as [number, number]) : S.view.value.center;
-    void findLoops(at, s);
+    void findLoops(at, k);
   };
   useEffect(() => { startGps(); S.plans.value = []; S.planError.value = null; }, []);
   return (
     <Sheet title="Okruh na míru" onClose={() => { clearPlan(); S.panel.value = 'none'; }} foot={p ? <PlanActions name={`Okruh ${km(p.route.length)}`} /> : <Btn class="primary" icon="loop" disabled={S.planBusy.value} onClick={() => run(0)}>{S.planBusy.value ? 'Hledám…' : 'Najít okruhy'}</Btn>}>
       <p class="meta">Okruhy, které končí, kde začínají, a co nejmíň opakují stejnou cestu. Start: {S.gps.value ? 'tvoje poloha' : 'střed mapy'}.</p>
-      <Slider label="Délka" value={Math.min(L, max)} min={1} max={max} step={max > 40 ? 1 : 0.5} show={`${L.toLocaleString('cs')} km`} set={(v) => S.set({ loopKm: v })} />
-      {S.planError.value && <div class="empty"><p>{S.planError.value}</p></div>}
+      <Seg label="Podle čeho hledat" value={s.loopBy} options={[['length', 'Délka'], ['time', 'Čas'], ['effort', 'Obtížnost']]} set={(v) => S.set({ loopBy: v })} />
+      {s.loopBy === 'length' ? <Slider label="Délka" value={Math.min(L, max)} min={1} max={max} step={max > 40 ? 1 : 0.5} show={`${Math.min(L, max).toLocaleString('cs')} km`} set={(v) => S.set({ loopKm: v })} />
+        : s.loopBy === 'time' ? <Slider label="Kolik máš času" value={s.loopMin} min={15} max={360} step={15} show={mins(s.loopMin * 60)} set={(v) => S.set({ loopMin: v })} />
+          : <><Seg label="Obtížnost" value={s.loopLevel} options={[[1, 'Lehká'], [2, 'Střední'], [3, 'Těžká']]} set={(v: Level) => S.set({ loopLevel: v })} /><p class="meta">Počítá se délka i stoupání: 100 m do kopce dá stejnou práci jako kilometr {S.mode.value === 'bike' ? 'chůze' : 'po rovině'}.</p></>}
+      <Seg label="Terén" value={s.loopGoal} options={[['best', 'Jakýkoli'], ['easy', 'Po rovině'], ['hard', 'Do kopců']]} set={(v) => S.set({ loopGoal: v as Goal })} />
+      {S.planError.value && <div class="empty"><p>{S.planError.value}</p>{/mapu|oblast/.test(S.planError.value) && <Btn icon="download" onClick={go('maps')}>Stáhnout mapu</Btn>}</div>}
       {p && <><WxNote bad /><div class="cards" role="radiogroup" aria-label="Návrhy okruhů">{S.plans.value.map((q, i) => <PlanCard key={i} p={q} i={i} />)}</div><WxNote bad={false} /><Elevation route={p.route} /><Btn icon="refresh" disabled={S.planBusy.value} onClick={() => run(seed + 1)}>Jiné návrhy</Btn></>}
       <div><button type="button" class="link" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Skrýt předvolby' : 'Předvolby trasy'}</button></div>
       {more && <Prefs />}
@@ -240,7 +266,8 @@ export function MenuSheet() {
     <Sheet title="Mep">
       <ul class="list">
         {item('route', 'Naplánovat trasu', 'Body po cestě, výškový profil, GPX', () => { S.stops.value = [ME, null]; startGps(); S.panel.value = 'plan'; })}
-        {item('loop', 'Okruh na míru', 'Pro běh, procházku i kolo', go('loop'))}
+        {item('pin', 'Nakreslit trasu', 'Klepáním do mapy, bod po bodu', () => { clearPlan(); S.stops.value = []; startDraw(); })}
+        {item('loop', 'Okruh na míru', 'Podle délky, času nebo obtížnosti', go('loop'))}
         {r ? item('stop', 'Ukončit záznam', 'Uloží se do Moje trasy', () => { void stopRec(); S.panel.value = 'none'; }) : item('rec', 'Zaznamenat trasu', 'Stopař: kudy, jak daleko a jak rychle jdeš', () => { startRec(); S.panel.value = 'none'; })}
         {item('star', 'Moje trasy', 'Plány na příště, nahrané cesty, body', go('library'))}
         {item('chart', 'Statistiky', 'Kilometry, čas, převýšení a rekordy', go('stats'))}
@@ -254,19 +281,21 @@ export function MenuSheet() {
 }
 
 export function LibrarySheet() {
+  const [by, setBy] = useState<'new' | 'length' | 'time' | 'effort'>('new'), lvl = (i: S.Item) => levelOf(i.mode, i.length, i.up);
   const its = S.items.value, pts = S.points.value, tab = S.libTab.value, now = S.clock.value;
   const other = its.filter((i) => i.kind === 'overlay'), soon = (i: S.Item) => (i.plannedAt && i.plannedAt > now - 7200000 ? i.plannedAt : Infinity);
-  const list = tab === 'other' ? other : its.filter((i) => i.kind === tab).sort((x, y) => (soon(x) === soon(y) ? y.created - x.created : soon(x) - soon(y)));
+  const list = tab === 'other' ? other : its.filter((i) => i.kind === tab).sort((x, y) => (by === 'length' ? x.length - y.length : by === 'time' ? (x.duration ?? 0) - (y.duration ?? 0) : by === 'effort' ? effort(x.mode, x.length, x.up) - effort(y.mode, y.length, y.up) : soon(x) === soon(y) ? y.created - x.created : soon(x) - soon(y)));
   const empty = { route: 'Tady budou trasy na příště. Naplánuj si trasu a ulož ji hvězdičkou, nebo nahraj GPX.', track: 'Tady budou nahrané cesty se statistikami. Zapni záznam a vyraz.', other: 'Tady budou uložené body a vlastní vrstvy.' }[tab];
   return (
     <Sheet title="Moje trasy" back={go('menu')} foot={<><Btn icon="upload" onClick={pickFiles}>Nahrát</Btn>{(its.length || pts.length) ? <Btn icon="share" aria-label="Záloha" onClick={() => void backup()} /> : null}{tab === 'track' && list.length > 0 && <Btn icon="chart" onClick={go('stats')}>Statistiky</Btn>}</>}>
       <Seg label="Co ukázat" value={tab} options={[['route', 'Na příště'], ['track', 'Nahrané'], ['other', 'Body a vrstvy']]} set={(v) => { S.libTab.value = v; }} />
+      {tab !== 'other' && list.length > 2 && <Seg label="Řadit podle" value={by} options={[['new', 'Nejnovější'], ['length', 'Délka'], ['time', 'Čas'], ['effort', 'Obtížnost']]} set={setBy} />}
       {!list.length && (tab !== 'other' || !pts.length) && <div class="empty"><p>{empty}</p>{tab === 'route' && <Btn icon="route" onClick={() => { S.stops.value = [ME, null]; startGps(); S.panel.value = 'plan'; }}>Naplánovat trasu</Btn>}</div>}
       <ul class="list">
         {list.map((i) => (
           <li key={i.id}>
             <button type="button" onClick={() => openItem(i.id)}>
-              <Icon n={i.kind === 'overlay' ? 'layers' : i.mode} /><span>{i.name}<small>{[soon(i) < Infinity ? whenText(i.plannedAt!, now) : '', km(i.length), i.duration ? mins(i.duration) : '', i.up ? `↗ ${i.up} m` : ''].filter(Boolean).join(' · ')}</small></span>
+              <Icon n={i.kind === 'overlay' ? 'layers' : i.mode} /><span>{i.name}<small>{[soon(i) < Infinity ? whenText(i.plannedAt!, now) : '', km(i.length), i.duration ? mins(i.duration) : '', i.up ? `↗ ${i.up} m` : '', i.kind !== 'overlay' && lvl(i) ? LEVEL_NAME[lvl(i)!] : ''].filter(Boolean).join(' · ')}</small></span>
             </button>
             <button type="button" class="ghost" aria-pressed={i.visible} aria-label={i.visible ? 'Skrýt na mapě' : 'Ukázat na mapě'} onClick={() => { void patchItem(i.id, { visible: !i.visible }); if (!i.visible) fit(i.coords.flat() as never); }}><Icon n="eye" size={20} /></button>
           </li>
@@ -359,7 +388,7 @@ export function MapsSheet() {
       {!home && <h3>Stáhnout okolí</h3>}
       {home && <button type="button" class="link" aria-expanded={custom} onClick={() => setCustom(!custom)}>Vlastní výřez mapy</button>}
       {square && <>
-      <p class="meta">Kdekoli v Evropě, včetně domů a pěšin. Napiš město, nebo posuň mapu tak, aby čtverec obsahoval, co potřebuješ. Mapu si telefon vyrobí sám z OpenStreetMap, trvá to jednotky minut, 40 km i déle.</p>
+      <p class="meta">Kdekoli na světě, včetně domů a pěšin. Napiš město, nebo posuň mapu tak, aby čtverec obsahoval, co potřebuješ. Mapu si telefon vyrobí sám z OpenStreetMap, trvá to jednotky minut, 40 km i déle.</p>
       {!home && <TownFind pick={(at) => { areaAt.value = at; S.follow.value = 'free'; frame(at, areaHalf.value ?? 7500); }} />}
       <Seg label="Velikost oblasti" value={areaHalf.value ?? 7500} options={SIZES} set={(v) => { areaHalf.value = v; frame(here, v); }} />
       <div class="row"><Btn class="primary" icon="download" disabled={!!job || !S.online.value} onClick={async () => {
@@ -386,7 +415,7 @@ export function LayersSheet() {
     <Sheet title={`Mapa: ${MODE[m].name}`}>
       <Seg label="Vzhled" value={s.theme} options={[['auto', 'Auto'], ['day', 'Den'], ['night', 'Noc'], ['sun', 'Slunce']]} set={(t) => S.set({ theme: t })} />
       <p class="meta">{{ auto: 'Přepíná se podle východu a západu slunce.', day: 'Běžné denní světlo.', night: 'Tlumené barvy, neoslní a šetří baterii.', sun: 'Nejvyšší kontrast na přímém slunci.' }[s.theme]}</p>
-      <button type="button" class="link" onClick={go('look')}>Barvy a ukazatel polohy</button>
+      <button type="button" class="link" onClick={go('maplook')}>Upravit barvy mapy</button> <button type="button" class="link" onClick={go('look')}>Ukazatel polohy a aplikace</button>
       {(Object.keys(LAYER_DEFS) as LayerKey[]).map((k) => <Switch key={k} label={LAYER_DEFS[k].label} on={st[k]} set={(v) => set(k, v)} />)}
       {s.overrides[m] && Object.keys(s.overrides[m]!).length > 0 && <button type="button" class="link" onClick={() => S.set({ overrides: { ...s.overrides, [m]: {} } })}>Vrátit výchozí pro {MODE[m].name.toLowerCase()}</button>}
     </Sheet>
@@ -414,7 +443,7 @@ export function SettingsSheet() {
       <Slider label="Kolo po rovině" value={o.bikeSpeed} min={12} max={32} step={1} show={`${o.bikeSpeed} km/h`} set={(v) => S.setOption({ bikeSpeed: v })} />
       <h3>Navigace</h3>
       <Switch label="Hlasové pokyny" hint={hasCzechVoice() ? 'česky, bez internetu' : 'v telefonu chybí český hlas, přidáš ho v nastavení systému'} on={s.voice} set={(v) => { S.set({ voice: v }); if (v) speak('Hlas zapnut.'); }} />
-      <Switch label="Mapa z internetu" hint="nestažená místa se načtou online (OpenFreeMap); vypni, když šetříš data" on={s.webMap} set={(v) => S.set({ webMap: v })} />
+      <Switch label="Mapa z internetu" hint="kde nemáš staženou mapu, načte se online i s trasou (OpenFreeMap a Valhalla dostanou zobrazené místo a body trasy)" on={s.webMap} set={(v) => S.set({ webMap: v })} />
       <Switch label="Automaticky ztmavit" hint="po 30 s navigace zůstane jen pokyn na černé, výrazně šetří baterii" on={s.autoDim} set={(v) => S.set({ autoDim: v })} />
       <Switch label="Hlídat počasí na trase" hint="jen s internetem; odesílá se přibližné místo trasy (na 5 km)" on={s.weather} set={(v) => S.set({ weather: v })} />
       <h3>Poloha</h3>
@@ -423,7 +452,7 @@ export function SettingsSheet() {
       <h3>Data</h3>
       <p class="meta">Trasy, body i poloha zůstávají jen v tomhle telefonu, proto si občas udělej zálohu.</p>
       <div class="row"><Btn icon="share" onClick={() => void backup()}>Zálohovat</Btn><Btn icon="upload" onClick={pickFiles}>Obnovit</Btn></div>
-      <p class="meta">Mapa © přispěvatelé OpenStreetMap (ODbL). Výšky: AWS Terrain Tiles (SRTM, EU-DEM a další). Přehled Evropy: Natural Earth. Počasí: Open-Meteo.com (CC BY 4.0).</p>
+      <p class="meta">Mapa © přispěvatelé OpenStreetMap (ODbL). Výšky: AWS Terrain Tiles (SRTM, EU-DEM a další). Přehled světa: Natural Earth. Města: GeoNames (CC BY 4.0). Trasy z internetu: Valhalla (FOSSGIS). Hledání na internetu: Photon (komoot). Počasí: Open-Meteo.com (CC BY 4.0).</p>
     </Sheet>
   );
 }

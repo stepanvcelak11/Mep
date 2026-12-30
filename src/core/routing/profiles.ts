@@ -1,7 +1,10 @@
 import { F, ROAD, Surface } from '../tags';
 import type { Graph, Mode } from './graph';
 
+/** Co má trasa splnit: vyvážená, co nejkratší, co nejmíň do kopce, nebo naopak přes kopce. */
+export type Goal = 'best' | 'short' | 'easy' | 'hard';
 export interface RouteOptions {
+  goal?: Goal;
   /** Pěší tempo km/h, běžecké tempo min/km, rychlost kola po rovině km/h. */
   walkSpeed: number; runPace: number; bikeSpeed: number;
   avoidMotorways: boolean; avoidTolls: boolean;
@@ -13,7 +16,7 @@ export interface RouteOptions {
 }
 
 export const DEFAULT_OPTIONS: RouteOptions = {
-  walkSpeed: 5, runPace: 6, bikeSpeed: 18, avoidMotorways: false, avoidTolls: false, preferLit: false, preferSoft: false, avoidStairs: false,
+  goal: 'best', walkSpeed: 5, runPace: 6, bikeSpeed: 18, avoidMotorways: false, avoidTolls: false, preferLit: false, preferSoft: false, avoidStairs: false,
 };
 
 export interface Profile {
@@ -36,6 +39,26 @@ const BIKE_FACTOR =  [1, 9,   5,   2.4, 1.6, 1.15, 1.0, 1.0, 1.0, 1.05, 1.05, 0.
 const FERRY = 3.6 / 22;
 
 export function makeProfile(g: Graph, mode: Mode, o: RouteOptions): Profile {
+  const p = balanced(g, mode, o), { len, up, down, flags } = g;
+  if (o.goal === 'short') {
+    // Metry místo času; jen kudy se nemá, tam se platí dál.
+    const unit = mode === 'car' ? 3.6 / 40 : 1;
+    return { ...p, minCost: unit, cost: (d) => {
+      const f = flags[d >> 1], c = f & F.CLASS;
+      const k = mode === 'car' ? (f & F.DEST ? 4 : 1) * (c >= ROAD.track && c !== ROAD.ferry ? 3 : 1) * (o.avoidMotorways && c === ROAD.motorway ? 6 : 1) * (o.avoidTolls && f & F.TOLL ? 6 : 1)
+        : (c <= ROAD.trunk ? 4 : c === ROAD.primary ? 1.6 : 1) * (c === ROAD.steps && (mode === 'bike' || o.avoidStairs) ? 6 : 1);
+      return (len[d >> 1] / 10) * unit * k;
+    } };
+  }
+  if (mode === 'car' || !o.goal || o.goal === 'best') return p;
+  const climbOf = (d: number) => (d & 1 ? down[d >> 1] : up[d >> 1]), per = mode === 'bike' ? 18 : 24;
+  // Každý metr nahoru jako dalších ~30 m cesty; schody až když není zbytí.
+  if (o.goal === 'easy') return { ...p, cost: (d) => { const c = flags[d >> 1] & F.CLASS; return p.cost(d) * (c === ROAD.steps ? 3 : 1) + climbOf(d) * per; } };
+  // Přes kopce: svah cestu zlevní, nejvýš na polovinu.
+  return { ...p, minCost: p.minCost / 2, cost: (d) => p.cost(d) / (1 + Math.min(1, ((up[d >> 1] + down[d >> 1]) / Math.max(5, len[d >> 1] / 10)) * 10)) };
+}
+
+function balanced(g: Graph, mode: Mode, o: RouteOptions): Profile {
   const { flags, len, up, down, speed } = g;
 
   if (mode === 'car') {

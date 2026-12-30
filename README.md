@@ -2,7 +2,10 @@
 
 Offline mapa a navigace pro chůzi, běh, kolo a auto. Běží v prohlížeči jako PWA. Mapy, výpočet tras, výšky, hledání i jízdní řády jsou uložené v telefonu, takže po stažení oblasti už internet není potřeba.
 
-Bez reklam, účtů a placených funkcí. Trasy a záznamy telefon neopouští. Jediná výjimka je hlídač počasí: s internetem posílá službě Open-Meteo středy asi 5km čtverců podél trasy. Vypneš ho v Nastavení.
+Bez reklam, účtů a placených funkcí. Uložené trasy a záznamy telefon neopouští. S internetem se posílá jen tohle, a obojí jde vypnout v Nastavení:
+
+- **Mapa z internetu:** kde nemáš staženou mapu, dostane OpenFreeMap zobrazené místo a Valhalla (FOSSGIS) body trasy, kterou hledáš. Text hledání jde službě Photon, jen když klepneš na **Hledat na internetu**.
+- **Hlídač počasí:** Open-Meteo dostane středy asi 5km čtverců podél trasy.
 
 ## Zprovoznění
 
@@ -22,12 +25,12 @@ Aplikace se nasadí za pár minut. Mapy Česka a Evropy vyrábí zvlášť workf
 
 ### 3. Stáhni mapy
 
-S internetem je celá Evropa podrobná hned, bez stahování: ulice, domy, čísla popisná, pěšiny. Navigace, hledání ulic a provoz bez signálu ale potřebují mapu v telefonu. Otevři **Menu → Offline mapy**:
+S internetem je podrobný celý svět hned, bez stahování: ulice, domy, čísla popisná, pěšiny i trasy. Provoz bez signálu, okruhy a rychlý přepočet ale potřebují mapu v telefonu. Celý svět najednou stáhnout nejde. Otevři **Menu → Offline mapy**:
 
 | Možnost | Kdy |
 | --- | --- |
 | **Podrobné Česko** | Jedním klepnutím místo, kde jsi, okolí 40 km, nebo celé Česko. Přerušené stahování příště naváže. |
-| **Vlastní výřez / Stáhnout okolí** | Kdekoli v Evropě, čtverec 8 až 40 km. Krajinu a domy vezme hotové, cesty a místa z OpenStreetMap a mapu složí telefon sám. |
+| **Vlastní výřez / Stáhnout okolí** | Kdekoli na světě, čtverec 8 až 40 km. Krajinu a domy vezme hotové, cesty a místa z OpenStreetMap a mapu složí telefon sám. |
 | **Silnice a MHD** | Silnice Česka a Evropy pro auto, jízdní řády Brna a Prahy. |
 | **Ze souboru** | Mapa `.mep` od kamaráda, nebo jízdní řády jakéhokoli města jako GTFS `.zip`. |
 
@@ -65,11 +68,15 @@ S internetem stáhne předpověď a porovná ji s tím, kde na trase v kterou ch
 - **Výpadky GPS:** když telefon v kapse přestane posílat polohu, zůstane v záznamu rovná čára. Po uložení ji jedním klepnutím doplníš cestou ze stažené mapy, původní záznam jde kdykoli vrátit.
 - **Trasy na příště:** naplánovanou trasu uložíš hvězdičkou. Později ji upravíš, vybereš den a čas, uvidíš předpověď na ten den a připomínku si přidáš do kalendáře telefonu. Den předem se trasa ukáže na úvodní obrazovce.
 - **Cesty v barvě režimu:** pěšky a při běhu vystoupí pěšiny klidnou hnědou, na kole cyklostezky zeleně, v autě dálnice modře. Vypneš to ve **Vzhledu → Zvýraznit cesty pro režim**.
-- **Bez mapy a s překlepy:** města Evropy a obce Česka najdeš i bez stažené mapy a rovnou si stáhneš jejich okolí. Hledání odpustí jedno až dvě špatná písmena.
+- **Bez mapy a s překlepy:** města světa a obce Česka najdeš i bez stažené mapy a rovnou si stáhneš jejich okolí. Hledání odpustí jedno až dvě špatná písmena.
 - **V MHD:** navigace odpočítává zastávky a před výstupem řekne „Příští zastávka… Tam vystupte.“ Cestou na zastávku ukazuje, za kolik minut to jede, a když ti spoj ujede, najde další.
 - **Trasy odjinud:** Menu → **Nahrát soubor** vezme GPX, KML, KMZ, TCX i GeoJSON.
 - **Co je poblízku:** v hledání klepni na Voda, WC, Jídlo, Obchod, Lékárna, Zastávka a další. Ukáže nejbližší místa ve stažených podrobných mapách. Jídlo, obchody a bankomaty mají až mapy stažené po 25. 12. 2026.
 - **Odkaz z jiné mapy:** zkopírovanou adresu z Mapy.com, Google, Apple nebo OSM vlož do hledání. Funguje i offline, kromě zkrácených odkazů.
+- **Nakreslit trasu:** klepáním do mapy přidáváš body a trasa se k nim dopočítá po skutečných cestách. Hned vidíš délku, čas, stoupání a obtížnost.
+- **Jaká má trasa být:** vyvážená, nejkratší, nejlehčí, nebo přes kopce. Autem nejrychlejší a nejkratší.
+- **Okruh na míru:** podle délky, času, nebo obtížnosti, po rovině i do kopců.
+- **Obtížnost:** kilometry a za každých 100 m stoupání jeden navíc. Do 8 lehká, do 18 střední, dál těžká. Na kole se 3,5 km počítá jako jeden. Povrch a náročnost terénu v tom nejsou.
 - **Klepni a jdi:** klepnutí kamkoli do mapy rovnou nabídne **Navigovat sem**.
 - **Domů a do práce:** klepni do mapy (nebo místo najdi) a zvol **Tady bydlím** nebo **Tady pracuju**. Pak jsou první v hledání.
 - **Trasa z GPX:** když z ní sejdeš, šipka ukáže směr zpátky a vzdálenost.
@@ -80,10 +87,13 @@ S internetem stáhne předpověď a porovná ji s tím, kde na trase v kterou ch
 
 **Menu → Vzhled:** barva aplikace, tvar panelů, denní a noční režim, větší písmo. Ukazatel polohy může být šipka, kapka, autíčko, emoji nebo vlastní fotka, s vlastní barvou a velikostí.
 
+**Barvy mapy** (tlačítko vrstev → Upravit barvy mapy): pět hotových stylů, vlastní barva lesa, vody, domů, silnic a dalších, tloušťka cest a velikost popisků. Domy, čísla popisná a další vrstvy se dají skrýt.
+
 ## Omezení
 
 - **Displej musí svítit.** Webová aplikace nedostává polohu na pozadí. Při navigaci a záznamu proto Mep nenechá displej zhasnout. Baterii šetří černá obrazovka (měsíček v navigaci).
 - **Trasa pro chůzi, běh a kolo potřebuje podrobnou mapu po celé délce.** Může jich být víc, jen se musí aspoň kousek překrývat. Na rozhraní nemusí být úplně nejkratší. Okruh a MHD se počítají v jedné oblasti.
+- **Trasa z internetu** jede přes veřejný server FOSSGIS, který má omezený provoz a může mít výpadek. Bez signálu tě dovede do cíle, ale nepřepočítá se.
 - **Předpověď deště** je model, ne radar. Přeháňky trefí spíš na půlhodiny než na minuty.
 - **Dopravní situaci aplikace nezná**, protože je offline. MHD jede podle řádu bez zpoždění.
 - **Jízda MHD se kreslí rovně** mezi zastávkami.
@@ -113,7 +123,7 @@ GTFS ──────────┴─→ src/core/transit ──→ .mep ─
 
 **Proč OPFS.** Čte soubor po kouscích, takže se velká mapa nenačítá do paměti. Zapisuje se přes `SyncAccessHandle`, který umí i starší Safari.
 
-**Tři úrovně mapy.** `full` (všechno; Česko je rozdělené na překrývající se díly podle `tools/grid.ts`), `roads` (silnice jednoho státu), `main` (hlavní tahy celé Evropy). Podrobnější vždy překryje hrubší. Co v telefonu není, čte se z webu: Česko po kouscích ze stejných dílů, zbytek Evropy z [OpenFreeMap](https://openfreemap.org) přeložený do stejného stylu (`src/map/openmap.ts`).
+**Tři úrovně mapy.** `full` (všechno; Česko je rozdělené na překrývající se díly podle `tools/grid.ts`), `roads` (silnice jednoho státu), `main` (hlavní tahy celé Evropy). Podrobnější vždy překryje hrubší. Co v telefonu není, čte se z webu: Česko po kouscích ze stejných dílů, zbytek světa z [OpenFreeMap](https://openfreemap.org) přeložený do stejného stylu (`src/map/openmap.ts`).
 
 ## Vývoj
 
@@ -136,4 +146,4 @@ Další oblast nebo město do nabídky přidáš řádkem v `packs/regions.json`
 
 ## Zdroje dat
 
-Mapa © přispěvatelé [OpenStreetMap](https://www.openstreetmap.org/copyright), licence ODbL. Podrobná mapa mimo Česko: [OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://openmaptiles.org). Výšky: [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). Přehled Evropy: Natural Earth. Počasí: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Magnetické pole: WMM2025 (NOAA). Písmo: Noto Sans (OFL).
+Mapa © přispěvatelé [OpenStreetMap](https://www.openstreetmap.org/copyright), licence ODbL. Podrobná mapa mimo Česko: [OpenFreeMap](https://openfreemap.org) © [OpenMapTiles](https://openmaptiles.org). Výšky: [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/). Přehled světa: Natural Earth. Města: [GeoNames](https://www.geonames.org) (CC BY 4.0). Trasy z internetu: [Valhalla](https://valhalla1.openstreetmap.de) (FOSSGIS). Hledání na internetu: [Photon](https://photon.komoot.io). Počasí: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Magnetické pole: WMM2025 (NOAA). Písmo: Noto Sans (OFL).

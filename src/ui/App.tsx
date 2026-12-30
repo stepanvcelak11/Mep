@@ -7,16 +7,18 @@ import { mapped } from '../app/packs';
 import { updateReady } from '../app/update';
 import { Icon, Btn } from './bits';
 import { NavHud, RecBar } from './hud';
-import { LookSheet } from './look';
+import { addPoint, DrawSheet } from './draw';
+import { LookSheet, MapLookSheet } from './look';
 import { ItemSheet, NextTrip, StatsSheet } from './trips';
 import { LayersSheet, LibrarySheet, LoopSheet, MapsSheet, MenuSheet, ModeBar, pickOnMap, PlanSheet, PointSheet, Search, SettingsSheet } from './sheets';
 
-const SHEETS = { none: null, search: Search, point: PointSheet, plan: PlanSheet, loop: LoopSheet, menu: MenuSheet, library: LibrarySheet, maps: MapsSheet, settings: SettingsSheet, layers: LayersSheet, look: LookSheet, item: ItemSheet, stats: StatsSheet };
+const SHEETS = { none: null, search: Search, point: PointSheet, plan: PlanSheet, draw: DrawSheet, loop: LoopSheet, menu: MenuSheet, library: LibrarySheet, maps: MapsSheet, settings: SettingsSheet, layers: LayersSheet, look: LookSheet, maplook: MapLookSheet, item: ItemSheet, stats: StatsSheet };
 
 /** Klepnutí kamkoli do mapy rovnou nabídne navigaci; v rozepsané trase doplní chybějící bod. */
 function onTap(lon: number, lat: number, name: string, hold: boolean) {
   if (S.nav.value) return;
   const p = { lon, lat, label: name };
+  if (S.panel.value === 'draw') { addPoint(lon, lat, name); return; }
   if (pickOnMap.value !== null) { setStop(pickOnMap.value, { ...p, label: name || 'Bod na mapě' }); pickOnMap.value = null; S.panel.value = 'plan'; return; }
   if (S.panel.value === 'plan' && S.stops.value.some((s) => !s)) { setStop(S.stops.value.findIndex((s) => !s), { ...p, label: name || 'Bod na mapě' }); return; }
   if (S.panel.value === 'layers' && !hold) { S.panel.value = 'none'; return; }
@@ -40,7 +42,7 @@ export function App() {
       {!S.dim.value && <RecBar />}
       {n ? <NavHud /> : Panel ? <Panel /> : (
         <div class="dock">
-          {noMap && panel === 'none' && <div class="welcome"><div><strong>{S.online.value && S.settings.value.webMap ? 'Mapa teď jede z internetu' : 'Nejdřív stáhni mapu'}</strong><span>Stáhni si ji, ať funguje i navigace, hledání ulic a místa bez signálu.</span></div><Btn class="primary" onClick={() => { startGps(); S.follow.value = 'center'; S.panel.value = 'maps'; }}>Vybrat oblast</Btn></div>}
+          {noMap && panel === 'none' && <div class="welcome"><div><strong>{S.online.value && S.settings.value.webMap ? 'Mapa teď jede z internetu' : 'Nejdřív stáhni mapu'}</strong><span>Stáhni si ji, ať navigace a hledání fungují i bez signálu.</span></div><Btn class="primary" onClick={() => { startGps(); S.follow.value = 'center'; S.panel.value = 'maps'; }}>Vybrat oblast</Btn></div>}
           <NextTrip />
           <div class="ask">
             <button type="button" class="field" onClick={() => { S.searchFor.value = -1; S.panel.value = 'search'; }}><Icon n="search" />Kam to bude?</button>
