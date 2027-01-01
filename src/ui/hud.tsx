@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { stopsLeft, vehicleName } from '../core/plan';
 import { dayTime, hm, hmin, km, near, pace, stopwatch } from '../app/format';
 import { routeFromCoords } from '../core/plan';
@@ -21,6 +21,8 @@ export function NavHud() {
     addEventListener('pointerdown', wake);
     return () => { clearTimeout(t); removeEventListener('pointerdown', wake); };
   }, [s.autoDim, S.dim.value, !!n, n?.arrived]);
+  // V kapse se displeje dotkne leccos: jedno klepnutí proto černou obrazovku neodemkne. Klávesnice a odečítač (detail 0) ano.
+  const tapped = useRef(0);
   if (!n) return null;
   const f = S.gps.value, kmh = Math.round((f?.speed ?? 0) * 3.6), car = n.plan.route.mode === 'car', run = n.plan.route.mode === 'run';
   const over = car && n.limit > 0 && kmh > n.limit + 3;
@@ -33,9 +35,9 @@ export function NavHud() {
       : n.next && <><TurnIcon t={n.next.turn} /><div><strong>{left ? (left === 1 ? 'Příští zastávka' : `${left} ${left < 5 ? 'zastávky' : 'zastávek'}`) : near(n.toNext)}</strong><span>{n.next.turn === 'arrive' ? 'Cíl' : [n.next.exit && `${n.next.exit}. výjezd`, n.next.street].filter(Boolean).join(' · ') || n.next.text}</span>{!left && n.after && n.after.turn !== 'arrive' && n.after.at - n.next.at < (car ? 250 : 60) && <small>pak {n.after.text[0].toLowerCase() + n.after.text.slice(1)}</small>}</div></>;
   if (S.dim.value) {
     return (
-      <button type="button" class={`dim ${over ? 'over' : ''}`} onClick={() => { S.dim.value = false; }}>
+      <button type="button" class={`dim ${over ? 'over' : ''}`} onClick={(e) => { const now = Date.now(); if (!e.detail || now - tapped.current < 500) S.dim.value = false; tapped.current = now; }}>
         <div class="cue">{top}</div>
-        <p>{km(n.left)} · příjezd {hm(n.eta)}</p><small>Klepnutím zpět na mapu</small>
+        <p>{km(n.left)} · příjezd {hm(n.eta)}</p><small>Dvojím klepnutím zpět na mapu</small>
       </button>
     );
   }

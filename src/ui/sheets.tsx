@@ -22,6 +22,8 @@ import { DuskNote, openItem, whenText } from './trips';
 import { WxNote } from './wx';
 import { startRec, stopRec } from '../app/recorder';
 import * as S from '../app/state';
+import { LESSONS, pattern } from '../core/vibration';
+import { canVibrate, play } from '../app/vibration';
 import { hasCzechVoice, speak } from '../app/voice';
 import { LAYER_DEFS, type LayerKey } from '../map/layers';
 import { areaBox, areaHalf, fit, getMap, visibleCenter } from '../map/mapview';
@@ -443,6 +445,10 @@ export function SettingsSheet() {
       <Slider label="Kolo po rovině" value={o.bikeSpeed} min={12} max={32} step={1} show={`${o.bikeSpeed} km/h`} set={(v) => S.setOption({ bikeSpeed: v })} />
       <h3>Navigace</h3>
       <Switch label="Hlasové pokyny" hint={hasCzechVoice() ? 'česky, bez internetu' : 'v telefonu chybí český hlas, přidáš ho v nastavení systému'} on={s.voice} set={(v) => { S.set({ voice: v }); if (v) speak('Hlas zapnut.'); }} />
+      <Switch label="Navigace vibrací" hint={canVibrate ? 'směr poznáš hmatem, i když je hlas vypnutý' : 'tohle zařízení webovým aplikacím vibrovat nedovolí (platí pro všechny iPhony)'} on={s.vibrate && canVibrate} disabled={!canVibrate} set={(v) => { S.set({ vibrate: v }); if (v) play(pattern('soon')); }} />
+      {canVibrate && s.vibrate && <details class="lessons"><summary>Vyzkoušet a naučit se vibrace</summary>
+        <ul class="list">{LESSONS.map((l) => <li key={l.s}><button type="button" onClick={() => play(pattern(l.s, l.exit))}><span>{l.name}<small>{l.how}</small></span></button></li>)}</ul>
+        <p class="meta">V kapse zapni v navigaci měsíček. Displej zčerná, ale zůstane svítit. Kdybys ho zamkl, vibrace i navigace se zastaví.</p></details>}
       <Switch label="Mapa z internetu" hint="kde nemáš staženou mapu, načte se online i s trasou (OpenFreeMap a Valhalla dostanou zobrazené místo a body trasy)" on={s.webMap} set={(v) => S.set({ webMap: v })} />
       <Switch label="Automaticky ztmavit" hint="po 30 s navigace zůstane jen pokyn na černé, výrazně šetří baterii" on={s.autoDim} set={(v) => S.set({ autoDim: v })} />
       <Switch label="Hlídat počasí na trase" hint="jen s internetem; odesílá se přibližné místo trasy (na 5 km)" on={s.weather} set={(v) => S.set({ weather: v })} />

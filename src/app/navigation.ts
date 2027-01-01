@@ -8,6 +8,8 @@ import { askSensors, onFix, startGps } from './gps';
 import { calendarDay, canWeb, secondsOfDay } from './planner';
 import { dim, type Fix, follow, gps, nav, panel, say, settings } from './state';
 import { keepAlong } from '../map/protocol';
+import { both, pattern } from '../core/vibration';
+import { buzz } from './vibration';
 import { sayDistance, speak, unlockVoice } from './voice';
 
 let announced = new Set<string>();
@@ -29,7 +31,7 @@ export function startNav(p: Plan, name: string, via: LonLat[] = []) {
   if (p.route.maneuvers[0]) speak(p.route.maneuvers[0].text, true);
   if (gps.value) update(gps.value);
 }
-export function stopNav() { nav.value = null; dim.value = false; follow.value = 'center'; if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+export function stopNav() { buzz([0]); nav.value = null; dim.value = false; follow.value = 'center'; if ('speechSynthesis' in window) speechSynthesis.cancel(); }
 
 function update(f: Fix) {
   const n = nav.value;
@@ -57,10 +59,10 @@ function update(f: Fix) {
     ? localMidnight(n.plan.transit.day) + n.plan.transit.journey.arr * 1000 : Date.now() + (route.duration - timeAt(route, along)) * 1000;
   const arrived = left < Math.max(12, Math.min(25, f.acc)) && m.off < limit && along > 0;
   nav.value = { ...n, along, off: m.off, offRoute, next, after: route.maneuvers[idx + 1] ?? null, toNext, left, eta, limit: lim, arrived, toward: m.off > 15 ? bearing(f.lon, f.lat, m.lon, m.lat) : null };
-  if (arrived) { speak('Jste v cíli.', true); navigator.vibrate?.([200, 100, 200]); dim.value = false; return; }
+  if (arrived) { speak('Jste v cíli.', true); buzz('arrive'); dim.value = false; return; }
   if (offRoute) { void reroute(f); return; }
   // V MHD se počítají zastávky, metry nikomu nic neřeknou.
-  if (next?.stops) { if (riding && toNext > 60 && stopsLeft(route, next, along) === 1 && !announced.has(`${next.index}p`)) { announced.add(`${next.index}p`); announced.add(`${next.at.toFixed(0)}e`); speak(`Příští zastávka ${next.street}. Tam vystupte.`, !fresh()); navigator.vibrate?.([200, 100, 200]); } else if (toNext > 60) return; }
+  if (next?.stops) { if (riding && toNext > 60 && stopsLeft(route, next, along) === 1 && !announced.has(`${next.index}p`)) { announced.add(`${next.index}p`); announced.add(`${next.at.toFixed(0)}e`); speak(`Příští zastávka ${next.street}. Tam vystupte.`, !fresh()); buzz('soon'); } else if (toNext > 60) return; }
   if (next) announce(next, toNext, f.speed ?? 1.4, along - (route.maneuvers[idx - 1]?.at ?? 0) + toNext, route.maneuvers[idx + 1]);
 }
 /** Čeká-li cestou další spoj: který, za jak dlouho jede a jestli se stihne. */
@@ -70,26 +72,27 @@ export function findNext() { if (gps.value) { lastReroute = 0; void reroute(gps.
 const localMidnight = (day: number) => { const d = new Date(day); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).getTime(); };
 
 /** `gapBefore` = jak dlouhý kus vede k pokynu od předchozího. */
-function announce({ text, at, turn }: Maneuver, dist: number, speed: number, gapBefore: number, then?: Maneuver) {
+function announce({ text, at, turn, exit }: Maneuver, dist: number, speed: number, gapBefore: number, then?: Maneuver) {
   const alight = turn === 'alight', goalAhead = turn === 'arrive';
   const car = nav.value?.plan.route.mode === 'car' || alight;
   const close = Math.max(car ? 45 : 18, speed * 5), early = car ? Math.max(300, speed * 25) : Math.max(60, speed * 22);
   const once = (k: string) => { const id = `${at.toFixed(0)}${k}`; if (announced.has(id)) return false; announced.add(id); return true; };
   // Druhá odbočka v těsném závěsu: říct ji rovnou, na vlastní hlášení by nezbyl čas.
   const gap = then ? then.at - at : Infinity, quick = then && !alight && THEN[then.turn], soon = quick && gap < (car ? Math.max(50, speed * 6) : 20) ? `, pak hned ${quick}` : '';
-  if (soon) { announced.add(`${then!.at.toFixed(0)}e`); if (gap < Math.max(12, speed * 2)) announced.add(`${then!.at.toFixed(0)}c`); }
+  let feel = pattern(turn, exit);
+  if (soon) { announced.add(`${then!.at.toFixed(0)}e`); if (gap < Math.max(12, speed * 2)) { announced.add(`${then!.at.toFixed(0)}c`); feel = both(feel, pattern(then!.turn, then!.exit)); } }
   // Příjezd hlásí update().
-  if (dist <= close) { announced.add(`${at.toFixed(0)}e`); if (!goalAhead && once('c')) { speak(text + soon, !fresh()); navigator.vibrate?.(alight ? [300, 100, 300] : 120); } }
+  if (dist <= close) { announced.add(`${at.toFixed(0)}e`); if (!goalAhead && once('c')) { speak(text + soon, !fresh()); buzz(feel); } }
   // Pěšky v centru je odbočka každou chvíli, tam stačí jedno hlášení těsně před ní.
-  else if (dist <= early && once('e') && (car || gapBefore > 90)) speak(goalAhead ? `Za ${sayDistance(dist)} jste v cíli` : `Za ${sayDistance(dist)}: ${text}`);
+  else if (dist <= early && once('e') && (car || gapBefore > 90)) { speak(goalAhead ? `Za ${sayDistance(dist)} jste v cíli` : `Za ${sayDistance(dist)}: ${text}`); if (!goalAhead) buzz('soon'); }
 }
 
 async function reroute(f: Fix) {
   const n = nav.value;
   if (!n || n.rerouting || Date.now() - lastReroute < 12000) return;
   lastReroute = Date.now();
-  if (!n.plan.route.maneuvers.some((m) => m.turn === 'depart')) { speak('Jste mimo trasu.', true); navigator.vibrate?.(300); return; } // GPX se nepřepočítává, vede se zpět po něm
-  nav.value = { ...n, rerouting: true };
+  if (!n.plan.route.maneuvers.some((m) => m.turn === 'depart')) { speak('Jste mimo trasu.', true); buzz('off'); return; } // GPX se nepřepočítává, vede se zpět po něm
+  nav.value = { ...n, rerouting: true }; buzz('off');
   try {
     const here: LonLat = [f.lon, f.lat], { options } = settings.value;
     const [p] = n.plan.transit

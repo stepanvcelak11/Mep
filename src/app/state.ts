@@ -19,13 +19,13 @@ export interface Settings {
   mode: Mode; theme: 'auto' | ThemeName; overrides: LayerOverrides; options: RouteOptions;
   /** Načítat nestažené části mapy z internetu. */
   webMap: boolean;
-  voice: boolean; autoDim: boolean; withTransit: boolean; loopKm: number;
+  voice: boolean; vibrate: boolean; autoDim: boolean; withTransit: boolean; loopKm: number;
   /** Okruh: podle čeho ho hledat, kolik minut, jak těžký a jaký terén. */
   loopBy: 'length' | 'time' | 'effort'; loopMin: number; loopLevel: Level; loopGoal: Goal;
   mapLook: MapLook;
   look: Look; puck: Puck; precise: boolean; weather: boolean; goals: Partial<Record<Mode | 'all', number>>;
 }
-export const DEFAULTS: Settings = { mode: 'foot', theme: 'auto', overrides: {}, options: DEFAULT_OPTIONS, webMap: true, voice: true, autoDim: false, withTransit: true, loopKm: 5, loopBy: 'length', loopMin: 60, loopLevel: 1, loopGoal: 'best', mapLook: PLAIN_MAP,
+export const DEFAULTS: Settings = { mode: 'foot', theme: 'auto', overrides: {}, options: DEFAULT_OPTIONS, webMap: true, voice: true, vibrate: true, autoDim: false, withTransit: true, loopKm: 5, loopBy: 'length', loopMin: 60, loopLevel: 1, loopGoal: 'best', mapLook: PLAIN_MAP,
   look: { accent: 'mode', corners: 'round', tint: false, big: false, ways: true }, puck: { shape: 'dot', color: '#1a73d9', edge: '#ffffff', size: 1, pulse: false, emoji: '🙂', photo: '' }, precise: true, weather: true, goals: {} };
 function load(): Settings {
   try { const s = JSON.parse(localStorage.getItem('mep') ?? '{}') as Partial<Settings>; return { ...DEFAULTS, ...s, options: { ...DEFAULT_OPTIONS, ...s.options }, look: { ...DEFAULTS.look, ...s.look }, puck: { ...DEFAULTS.puck, ...s.puck }, mapLook: { ...PLAIN_MAP, ...s.mapLook } }; } catch { return DEFAULTS; }

@@ -2,6 +2,7 @@ import { computed, effect, signal } from '@preact/signals';
 import { type Cell, cellsFor, headline, outlook, type Outlook, parseForecast, requestUrl, type Spot, spotsOf } from '../core/weather';
 import type { Plan } from '../core/plan';
 import { departAt, gps, nav, online, plan, planBusy, rec, say, settings } from './state';
+import { buzz } from './vibration';
 import { speak } from './voice';
 import { hm } from './format';
 
@@ -62,7 +63,7 @@ async function check(initial = false) {
   const worse = !told || (told.kind !== o.kind && o.kind !== 'rain') || Math.abs(told.from - o.from) > 40 * 60000;
   // Při startu už to uživatel viděl v plánu; mluvit až když se to blíží, nebo je to nové.
   if (initial) { told = { kind: o.kind, from: o.from }; if (o.from - now > 5 * 60000) say(`${headline(o, now)} (kolem ${hm(o.from)})`); return; }
-  if (worse && o.from - now > 4 * 60000) { told = { kind: o.kind, from: o.from }; const t = `${headline(o, now)}.`; say(t); speak(t); navigator.vibrate?.(150); }
+  if (worse && o.from - now > 4 * 60000) { told = { kind: o.kind, from: o.from }; const t = `${headline(o, now)}.`; say(t); speak(t); buzz('weather'); }
 }
 const active = computed(() => on() && ((!!nav.value && !nav.value.arrived) || (!!rec.value && !rec.value.paused)));
 effect(() => {

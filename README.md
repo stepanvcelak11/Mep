@@ -78,6 +78,7 @@ S internetem stáhne předpověď a porovná ji s tím, kde na trase v kterou ch
 - **Okruh na míru:** podle délky, času, nebo obtížnosti, po rovině i do kopců.
 - **Obtížnost:** kilometry a za každých 100 m stoupání jeden navíc. Do 8 lehká, do 18 střední, dál těžká. Na kole se 3,5 km počítá jako jeden. Povrch a náročnost terénu v tom nejsou.
 - **Klepni a jdi:** klepnutí kamkoli do mapy rovnou nabídne **Navigovat sem**.
+- **Navigace vibrací:** směr poznáš hmatem. Jedno krátké = blíží se odbočka, jedno dlouhé = vlevo, dvě dlouhá = vpravo, dvě krátká = rovně, tři dlouhá = otočit se. Všechny vzory si vyzkoušíš v **Nastavení → Navigace vibrací**. Do kapsy zapni měsíček (černá obrazovka), zamčený telefon navigaci zastaví. iPhone webovým aplikacím vibrovat nedovolí.
 - **Domů a do práce:** klepni do mapy (nebo místo najdi) a zvol **Tady bydlím** nebo **Tady pracuju**. Pak jsou první v hledání.
 - **Trasa z GPX:** když z ní sejdeš, šipka ukáže směr zpátky a vzdálenost.
 - **Statistiky:** týdenní cíl v kilometrech a součty za týden, měsíc, rok i celkem, zvlášť pro každý pohyb. K tomu rekordy včetně nejrychlejšího 1, 5 a 10 km v běhu.
